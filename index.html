@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MotoHelmet AI — ตรวจจับหมวกกันน็อค บันทึกภาพ และรายงานสถิติ</title>
+  <title>MotoHelmet AI — ตรวจจับหมวกนิรภัย บันทึกภาพ และรายงานรายวัน</title>
+  <link rel="icon" type="image/webp" href="data:image/webp;base64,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">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -11,82 +12,362 @@
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.31.1/ort.min.js"></script>
   <style>
-    :root { color-scheme: dark; }
+    /* Shadcn / Linear inspired neutral zinc design tokens */
+    :root, [data-theme="dark"] {
+      color-scheme: dark;
+      --bg-app: #09090b;
+      --bg-sidebar: #0e0e11;
+      --bg-card: #141417;
+      --bg-card-subtle: #18181b;
+      --bg-elevated: #202024;
+      --bg-stage: #050507;
+      --border-hairline: #27272a;
+      --border-strong: #3f3f46;
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --btn-primary-bg: #fafafa;
+      --btn-primary-fg: #09090b;
+      --btn-primary-hover: #e4e4e7;
+      --nav-active-bg: #1f1f23;
+      --nav-active-border: #3f3f46;
+      --row-bar-safe: rgba(16, 185, 129, 0.14);
+      --row-bar-warn: rgba(245, 158, 11, 0.14);
+      --row-bar-alert: rgba(244, 63, 94, 0.14);
+      --logo-core-bg: #0c0e10;
+      --spotlight-color: rgba(52, 211, 153, 0.085);
+    }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --bg-app: #fafafa;
+      --bg-sidebar: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-subtle: #f4f4f5;
+      --bg-elevated: #e4e4e7;
+      --bg-stage: #111113;
+      --border-hairline: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --text-primary: #09090b;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+      --btn-primary-bg: #18181b;
+      --btn-primary-fg: #fafafa;
+      --btn-primary-hover: #27272a;
+      --nav-active-bg: #f4f4f5;
+      --nav-active-border: #d4d4d8;
+      --row-bar-safe: rgba(16, 185, 129, 0.13);
+      --row-bar-warn: rgba(245, 158, 11, 0.13);
+      --row-bar-alert: rgba(244, 63, 94, 0.13);
+      --logo-core-bg: #11181c;
+      --spotlight-color: rgba(16, 185, 129, 0.09);
+    }
+
     body {
       font-family: 'Inter', 'Noto Sans Thai', 'Sarabun', system-ui, -apple-system, sans-serif;
-      background-color: #060b14;
-      color: #f1f5f9;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
-    .surface {
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(11, 18, 32, 0.92));
-      border: 1px solid rgba(148, 163, 184, 0.12);
+
+    .t-sidebar { background-color: var(--bg-sidebar); border-color: var(--border-hairline); }
+    .t-header { background-color: color-mix(in srgb, var(--bg-app) 84%, transparent); border-color: var(--border-hairline); }
+    .t-card { background-color: var(--bg-card); border: 1px solid var(--border-hairline); }
+    .t-subtle { background-color: var(--bg-card-subtle); border: 1px solid var(--border-hairline); }
+    .t-border { border-color: var(--border-hairline); }
+    .t-text { color: var(--text-primary); }
+    .t-sec { color: var(--text-secondary); }
+    .t-muted { color: var(--text-muted); }
+
+    .btn-primary {
+      background-color: var(--btn-primary-bg);
+      color: var(--btn-primary-fg);
+      transition: background-color 0.15s ease, transform 0.1s ease;
     }
-    .surface-subtle {
-      background: rgba(15, 23, 42, 0.55);
-      border: 1px solid rgba(148, 163, 184, 0.1);
+    .btn-primary:hover { background-color: var(--btn-primary-hover); }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-secondary {
+      background-color: var(--bg-card-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
     }
-    .canvas-stage {
-      background-color: #04070d;
-      background-image:
-        radial-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px);
-      background-size: 22px 22px;
+    .btn-secondary:hover {
+      background-color: var(--bg-elevated);
+      border-color: var(--border-strong);
     }
-    input[type="range"] { accent-color: #38bdf8; }
+
+    .nav-btn {
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+    }
+    .nav-btn:hover {
+      background-color: var(--bg-card-subtle);
+      color: var(--text-primary);
+    }
+    .nav-btn-active {
+      background-color: var(--nav-active-bg);
+      border-color: var(--nav-active-border);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .stage-bg {
+      background-color: var(--bg-stage);
+      background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    input[type="range"] { accent-color: #10b981; }
     .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
-    .scroll-thin::-webkit-scrollbar-track { background: #060b14; }
-    .scroll-thin::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
-    .nav-item-active {
-      background: linear-gradient(90deg, rgba(14, 165, 233, 0.2), rgba(14, 165, 233, 0.06));
-      border-color: rgba(56, 189, 248, 0.45);
-      color: #e0f2fe;
+    .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 9999px; }
+
+    @keyframes pulse-border {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.4); }
+      50% { box-shadow: 0 0 0 6px rgba(244, 63, 94, 0); }
     }
-    @keyframes pulse-ring {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
-      50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+    .alert-ring { animation: pulse-border 1.6s infinite; }
+
+    /* === Magic UI / Aceternity Border-Beam Glowing Vector Logo === */
+    @keyframes logo-beam-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
     }
-    .alert-ring { animation: pulse-ring 1.5s infinite; }
+    @keyframes logo-ambient-glow {
+      0%, 100% {
+        box-shadow: 0 0 12px rgba(16, 185, 129, 0.24), 0 0 24px rgba(34, 211, 238, 0.10);
+      }
+      50% {
+        box-shadow: 0 0 20px rgba(16, 185, 129, 0.48), 0 0 34px rgba(34, 211, 238, 0.22);
+      }
+    }
+    @keyframes visor-sweep {
+      0% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+      25% { opacity: 0.9; }
+      55% { transform: translateX(180%) skewX(-22deg); opacity: 0; }
+      100% { transform: translateX(180%) skewX(-22deg); opacity: 0; }
+    }
+    @keyframes visor-glow-pulse {
+      0%, 100% { filter: drop-shadow(0 0 2.5px rgba(52, 211, 153, 0.65)); }
+      50% { filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.95)); }
+    }
+
+    .brand-logo-wrap {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      padding: 2px;
+      overflow: hidden;
+      flex-shrink: 0;
+      animation: logo-ambient-glow 3.2s ease-in-out infinite;
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .brand-logo-wrap:hover {
+      transform: scale(1.06);
+    }
+    .brand-logo-wrap::before {
+      content: '';
+      position: absolute;
+      inset: -60%;
+      background: conic-gradient(
+        from 0deg,
+        transparent 0deg,
+        transparent 205deg,
+        rgba(16, 185, 129, 0.45) 265deg,
+        #34d399 312deg,
+        #22d3ee 342deg,
+        rgba(255, 255, 255, 0.85) 354deg,
+        transparent 360deg
+      );
+      animation: logo-beam-spin 3.2s linear infinite;
+    }
+    .brand-logo-core {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      border-radius: 10.5px;
+      background: radial-gradient(circle at 30% 22%, rgba(16, 185, 129, 0.24), var(--logo-core-bg) 72%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .brand-logo-core::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 55%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26), transparent);
+      animation: visor-sweep 3.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes logo-visor-breathe {
+      0%, 100% { filter: brightness(1) saturate(1.05); transform: scale(1); }
+      50% { filter: brightness(1.16) saturate(1.28); transform: scale(1.03); }
+    }
+    .brand-helmet-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 11px;
+      display: block;
+      animation: logo-visor-breathe 3.2s ease-in-out infinite;
+    }
+
+    /* === Snappy SaaS Micro-Interactions (Linear / Raycast / Material 3: 150-240ms) === */
+    .btn-primary {
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-primary::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 75%;
+      height: 100%;
+      background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+      transition: left 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+    }
+    .btn-primary:hover::after { left: 135%; }
+
+    .btn-secondary {
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+    .btn-secondary:active { transform: scale(0.97); }
+
+    .nav-btn {
+      position: relative;
+      transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+    }
+    .nav-btn:active { transform: scale(0.985); }
+    .nav-btn-active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 22%;
+      bottom: 22%;
+      width: 2.5px;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, #34d399, #22d3ee);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
+    }
+
+    /* Subtle cursor spotlight on key cards (Aceternity / Linear hover feel) */
+    .spotlight-card {
+      position: relative;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .spotlight-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), var(--spotlight-color), transparent 65%);
+      transition: opacity 0.22s ease;
+      z-index: 0;
+    }
+    .spotlight-card:hover::before { opacity: 1; }
+    .spotlight-card > * { position: relative; z-index: 1; }
+
+    /* Smooth View, Toast & Modal Transitions */
+    @keyframes view-enter {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-animate {
+      animation: view-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-animate {
+      animation: toast-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes modal-in {
+      from { opacity: 0; transform: scale(0.96) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-panel-animate {
+      animation: modal-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .gallery-card {
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .gallery-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.45);
+    }
+    .gallery-card img {
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .gallery-card:hover img {
+      transform: scale(1.035);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .brand-logo-wrap, .brand-logo-wrap::before, .brand-logo-core::after, .brand-helmet-img,
+      .view-animate, .toast-animate, .modal-panel-animate, .alert-ring {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+
     @media print {
       body { background: #fff !important; color: #000 !important; }
       .no-print { display: none !important; }
-      .print-reset { margin-left: 0 !important; padding: 0 !important; }
-      .surface, .surface-subtle { border-color: #cbd5e1 !important; background: #fff !important; color: #000 !important; }
+      .print-reset { margin-left: 0 !important; padding-left: 0 !important; }
+      .t-card, .t-subtle { border-color: #d4d4d8 !important; background: #fff !important; color: #000 !important; }
     }
   </style>
 </head>
 <body class="min-h-screen antialiased">
   <!-- Toast -->
-  <div id="toast" class="no-print fixed top-4 right-4 z-[60] hidden max-w-sm rounded-xl border border-slate-700/80 bg-slate-900/95 px-4 py-3 text-sm text-slate-100 shadow-2xl backdrop-blur">
+  <div id="toast" class="no-print fixed top-4 right-4 z-[60] hidden max-w-sm rounded-xl t-card px-4 py-3 text-sm shadow-2xl">
     <div class="flex items-start gap-2.5">
-      <span id="toastIcon" class="mt-0.5 font-bold text-sky-400">ℹ</span>
-      <p id="toastText" class="leading-snug"></p>
+      <span id="toastIcon" class="mt-0.5 font-bold text-emerald-500">✓</span>
+      <p id="toastText" class="leading-snug t-text"></p>
     </div>
   </div>
 
   <!-- Image Viewer Modal -->
-  <div id="imageModal" class="no-print fixed inset-0 z-[55] hidden items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm">
-    <div class="surface w-full max-w-3xl overflow-hidden rounded-2xl shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-800/90 px-4 py-3">
+  <div id="imageModal" class="no-print fixed inset-0 z-[55] hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div class="t-card modal-panel-animate w-full max-w-3xl overflow-hidden rounded-2xl shadow-2xl">
+      <div class="flex items-center justify-between border-b t-border px-5 py-3.5">
         <div>
-          <h3 id="modalTitle" class="text-sm font-semibold text-white">ภาพที่บันทึก</h3>
-          <p id="modalMeta" class="text-xs text-slate-400"></p>
+          <h3 id="modalTitle" class="text-sm font-semibold t-text">ภาพที่บันทึก</h3>
+          <p id="modalMeta" class="text-xs t-muted"></p>
         </div>
-        <button id="btnCloseModal" type="button" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition">
+        <button id="btnCloseModal" type="button" class="rounded-lg p-1.5 t-sec hover:bg-zinc-800/40 transition">
           <i data-lucide="x" class="h-5 w-5"></i>
         </button>
       </div>
-      <div class="bg-slate-950 p-3">
+      <div class="bg-black p-3">
         <img id="modalImg" src="" alt="ภาพเหตุการณ์ที่บันทึก" class="mx-auto max-h-[65vh] w-auto max-w-full rounded-xl object-contain">
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/90 px-4 py-3 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t t-border px-5 py-3.5 text-xs">
         <div id="modalBadges" class="flex flex-wrap items-center gap-2"></div>
         <div class="flex items-center gap-2">
-          <button id="btnDownloadModalImg" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-sky-400 transition">
+          <button id="btnDownloadModalImg" type="button" class="btn-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-medium">
             <i data-lucide="download" class="h-3.5 w-3.5"></i>
             <span>ดาวน์โหลดรูป</span>
           </button>
-          <button id="btnDeleteModalEvent" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 font-medium text-rose-300 hover:bg-rose-500/20 transition">
+          <button id="btnDeleteModalEvent" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 font-medium text-rose-400 hover:bg-rose-500/20 transition">
             <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
-            <span>ลบรายการนี้</span>
+            <span>ลบ</span>
           </button>
         </div>
       </div>
@@ -94,236 +375,245 @@
   </div>
 
   <!-- Mobile Sidebar Backdrop -->
-  <div id="sidebarBackdrop" class="no-print fixed inset-0 z-40 hidden bg-slate-950/70 backdrop-blur-xs lg:hidden"></div>
+  <div id="sidebarBackdrop" class="no-print fixed inset-0 z-40 hidden bg-black/60 backdrop-blur-xs lg:hidden"></div>
 
   <div class="flex min-h-screen">
-    <!-- Sidebar -->
-    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col border-r border-slate-800/80 bg-[#080f1d]/95 backdrop-blur transition-transform duration-200 lg:translate-x-0">
-      <!-- Brand -->
-      <div class="flex items-center justify-between border-b border-slate-800/70 px-5 py-4">
+    <!-- Sidebar (Shadcn / Linear minimalist style) -->
+    <aside id="sidebar" class="no-print t-sidebar fixed inset-y-0 left-0 z-50 flex w-60 -translate-x-full flex-col border-r transition-transform duration-200 lg:translate-x-0">
+      <div class="flex items-center justify-between border-b t-border px-4 py-4">
         <div class="flex items-center gap-3">
-          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400/25 to-blue-600/25 ring-1 ring-sky-400/40 shadow-lg shadow-sky-950/50">
-            <i data-lucide="bike" class="h-5 w-5 text-sky-300"></i>
+          <div class="brand-logo-wrap" title="MotoHelmet AI">
+            <div class="brand-logo-core">
+              <img src="data:image/webp;base64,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" alt="MotoHelmet AI Logo" class="brand-helmet-img">
+            </div>
           </div>
-          <div>
-            <h1 class="text-sm font-bold tracking-tight text-white">MotoHelmet AI</h1>
-            <p class="text-[11px] text-slate-400">ระบบตรวจจับหมวกกันน็อค</p>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-sm font-semibold tracking-tight t-text">MotoHelmet AI</h1>
+              <span class="relative flex h-1.5 w-1.5" aria-hidden="true">
+                <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-65"></span>
+                <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+              </span>
+            </div>
+            <p class="text-[11px] t-muted">Helmet Monitor</p>
           </div>
         </div>
-        <button id="btnCloseSidebar" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden">
-          <i data-lucide="x" class="h-5 w-5"></i>
+        <button id="btnCloseSidebar" type="button" class="rounded-lg p-1 t-sec lg:hidden">
+          <i data-lucide="x" class="h-4 w-4"></i>
         </button>
       </div>
 
-      <!-- Navigation -->
-      <nav class="scroll-thin flex-1 space-y-1.5 overflow-y-auto px-3 py-4">
-        <p class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">หมวดหมู่เมนู</p>
+      <nav class="scroll-thin flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        <p class="px-2.5 pb-1.5 text-[10px] font-medium uppercase tracking-wider t-muted">เมนูหลัก</p>
 
-        <button id="navDetectBtn" type="button" class="nav-btn nav-item-active flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium transition">
-          <i data-lucide="camera" class="h-4 w-4 shrink-0"></i>
+        <button id="navDetectBtn" type="button" class="nav-btn nav-btn-active flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition">
+          <i data-lucide="video" class="h-4 w-4 shrink-0"></i>
           <span class="flex-1">ตรวจจับสด</span>
-          <span id="sidebarLiveDot" class="hidden h-2 w-2 rounded-full bg-rose-400 animate-pulse"></span>
+          <span id="sidebarLiveDot" class="hidden h-2 w-2 rounded-full bg-rose-500 animate-pulse"></span>
         </button>
 
-        <button id="navGalleryBtn" type="button" class="nav-btn flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-slate-100 transition">
+        <button id="navGalleryBtn" type="button" class="nav-btn flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition">
           <i data-lucide="images" class="h-4 w-4 shrink-0"></i>
           <span class="flex-1">คลังภาพที่บันทึก</span>
-          <span id="navGalleryCount" class="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-sky-300">0</span>
+          <span id="navGalleryCount" class="tabular-nums rounded-md t-subtle px-1.5 py-0.5 text-[10px] font-medium t-sec">0</span>
         </button>
 
-        <button id="navReportBtn" type="button" class="nav-btn flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-slate-100 transition">
-          <i data-lucide="bar-chart-3" class="h-4 w-4 shrink-0"></i>
-          <span class="flex-1">Report &amp; สถิติ</span>
+        <button id="navReportBtn" type="button" class="nav-btn flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition">
+          <i data-lucide="bar-chart-2" class="h-4 w-4 shrink-0"></i>
+          <span class="flex-1">Report รายวัน</span>
         </button>
 
         <div class="pt-4">
-          <p class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">ระบบ</p>
+          <p class="px-2.5 pb-1.5 text-[10px] font-medium uppercase tracking-wider t-muted">ระบบ</p>
         </div>
 
-        <button id="navSettingsBtn" type="button" class="nav-btn flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-slate-100 transition">
+        <button id="navSettingsBtn" type="button" class="nav-btn flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition">
           <i data-lucide="sliders-horizontal" class="h-4 w-4 shrink-0"></i>
           <span class="flex-1">ตั้งค่า</span>
         </button>
       </nav>
 
-      <!-- Sidebar Footer Status -->
-      <div class="border-t border-slate-800/70 p-4 space-y-2.5">
-        <div class="surface-subtle rounded-xl p-3">
-          <div class="flex items-center justify-between text-[11px] text-slate-400">
-            <span>สถานะโมเดล AI</span>
+      <!-- Sidebar Footer -->
+      <div class="border-t t-border p-3 space-y-2.5">
+        <div class="t-subtle rounded-xl p-2.5">
+          <div class="flex items-center justify-between text-[11px] t-muted">
+            <span>สถานะโมเดล</span>
             <span id="modelStatusDot" class="h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span>
           </div>
-          <p id="modelStatusText" class="mt-1 truncate text-xs font-semibold text-slate-200">กำลังตรวจสอบโมเดล...</p>
+          <p id="modelStatusText" class="mt-1 truncate text-xs font-medium t-text">กำลังตรวจสอบโมเดล...</p>
         </div>
-        <div class="flex items-center justify-between px-1 text-[11px] text-slate-500">
-          <span>เก็บภาพใน IndexedDB</span>
-          <span id="fpsSideLabel" class="font-mono text-emerald-400">FPS: —</span>
+        <div class="flex items-center justify-between px-1 text-[11px] t-muted">
+          <span class="font-mono" id="fpsSideLabel">FPS: —</span>
+          <button id="btnThemeToggle" type="button" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] t-sec hover:bg-zinc-500/10 transition" title="สลับโหมดมืด/สว่าง">
+            <i id="themeIcon" data-lucide="sun" class="h-3.5 w-3.5"></i>
+            <span id="themeLabel">โหมดสว่าง</span>
+          </button>
         </div>
       </div>
     </aside>
 
-    <!-- Main Content -->
-    <div class="print-reset flex min-w-0 flex-1 flex-col lg:pl-64">
-      <!-- Top Bar -->
-      <header class="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-800/70 bg-[#060b14]/85 px-4 py-3 backdrop-blur sm:px-6">
-        <div class="flex items-center gap-3">
-          <button id="btnOpenSidebar" type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-800 bg-slate-900 text-slate-300 hover:text-white lg:hidden">
-            <i data-lucide="menu" class="h-5 w-5"></i>
+    <!-- Main Area -->
+    <div class="print-reset flex min-w-0 flex-1 flex-col lg:pl-60">
+      <!-- Top Header -->
+      <header class="no-print t-header sticky top-0 z-30 flex items-center justify-between gap-3 border-b px-4 py-3 backdrop-blur-md sm:px-6">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="btnOpenSidebar" type="button" class="btn-secondary inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg lg:hidden">
+            <i data-lucide="menu" class="h-4 w-4"></i>
           </button>
-          <div>
-            <h2 id="pageTitle" class="text-sm font-bold text-white sm:text-base">ตรวจจับสด (Real-Time)</h2>
-            <p id="pageSubtitle" class="text-[11px] text-slate-400">เปิดกล้องแบบไม่ซูม (สัดส่วนจริง) พร้อมบันทึกภาพและนับสถิติอัตโนมัติ</p>
+          <div class="min-w-0">
+            <h2 id="pageTitle" class="truncate text-sm font-semibold tracking-tight t-text sm:text-[15px]">ตรวจจับสด</h2>
+            <p id="pageSubtitle" class="truncate text-[11px] t-muted">ตรวจจับหมวกนิรภัยแบบเรียลไทม์ พร้อมบันทึกภาพรายวัน</p>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="inline-flex items-center gap-1.5 rounded-full border border-slate-800 bg-slate-900/90 px-2.5 py-1 text-xs text-slate-300">
-            <i data-lucide="calendar" class="h-3.5 w-3.5 text-sky-400"></i>
-            <select id="dateFilterSelect" aria-label="เลือกวันที่" class="bg-transparent text-xs font-medium text-slate-100 focus:outline-none">
-              <option value="today" class="bg-slate-900">วันนี้</option>
-              <option value="all" class="bg-slate-900">ทุกวันรวมกัน</option>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs">
+            <i data-lucide="calendar" class="h-3.5 w-3.5 t-muted"></i>
+            <select id="dateFilterSelect" aria-label="เลือกวันที่" class="bg-transparent text-xs font-medium t-text focus:outline-none">
+              <option value="today">วันนี้</option>
+              <option value="all">ทุกวันรวมกัน</option>
             </select>
           </div>
-          <div id="liveBadge" class="hidden items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-950/70 px-3 py-1 text-xs font-semibold text-rose-300">
-            <span class="h-2 w-2 rounded-full bg-rose-400 animate-pulse"></span>
+          <div id="liveBadge" class="hidden items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-rose-400">
+            <span class="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse"></span>
             <span>LIVE</span>
-          </div>
-          <div id="camResBadge" class="hidden rounded-full border border-slate-800 bg-slate-900 px-2.5 py-1 font-mono text-[11px] text-slate-300 sm:inline-flex">
-            — × —
           </div>
         </div>
       </header>
 
-      <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 space-y-5">
-        <!-- Cumulative KPI Row -->
-        <section id="kpiSection" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <span id="kpiMotoTotal" class="hidden">0</span>
-          <span id="kpiMotoLive" class="hidden">0</span>
+      <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-5 sm:px-6 space-y-5">
+        <!-- Unified Metric Strip (Fathom / Plausible inspired single-bar layout) -->
+        <section id="kpiSection" class="t-card spotlight-card overflow-hidden rounded-2xl">
+          <div class="grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0 t-border">
+            <div class="p-4 sm:p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium t-sec">ใส่หมวกนิรภัย</span>
+                <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-500/12 text-emerald-400">
+                  <i data-lucide="shield-check" class="h-3.5 w-3.5"></i>
+                </span>
+              </div>
+              <div class="mt-2 flex items-baseline gap-1.5">
+                <span id="kpiHelmetTotal" class="tabular-nums text-2xl font-semibold tracking-tight text-emerald-400 sm:text-3xl">0</span>
+                <span class="text-xs t-muted">คน</span>
+              </div>
+              <p id="kpiHelmetLive" class="mt-1 text-[11px] t-muted">เฟรมล่าสุด: 0 คน</p>
+            </div>
 
-          <div class="surface rounded-2xl p-4">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-medium text-slate-400">ใส่หมวกกันน็อคสะสม</span>
-              <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
-                <i data-lucide="shield-check" class="h-4 w-4"></i>
-              </span>
+            <div id="kpiNoHelmetCard" class="p-4 sm:p-5 transition-all">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium t-sec">ไม่ใส่หมวก</span>
+                <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-rose-500/12 text-rose-400">
+                  <i data-lucide="shield-alert" class="h-3.5 w-3.5"></i>
+                </span>
+              </div>
+              <div class="mt-2 flex items-baseline gap-1.5">
+                <span id="kpiNoHelmetTotal" class="tabular-nums text-2xl font-semibold tracking-tight text-rose-400 sm:text-3xl">0</span>
+                <span class="text-xs t-muted">คน</span>
+              </div>
+              <p id="kpiNoHelmetLive" class="mt-1 text-[11px] t-muted">เฟรมล่าสุด: 0 คน</p>
             </div>
-            <div class="mt-2.5 flex items-baseline gap-1.5">
-              <span id="kpiHelmetTotal" class="text-2xl font-bold text-emerald-400 sm:text-3xl">0</span>
-              <span class="text-xs text-slate-400">คน</span>
-            </div>
-            <div id="kpiHelmetLive" class="mt-1 text-[11px] text-slate-500">เฟรมล่าสุด: 0 คน</div>
-          </div>
 
-          <div id="kpiNoHelmetCard" class="surface rounded-2xl p-4 transition-all">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-medium text-slate-400">ไม่ใส่หมวกสะสม</span>
-              <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/15 text-rose-400">
-                <i data-lucide="shield-alert" class="h-4 w-4"></i>
-              </span>
-            </div>
-            <div class="mt-2.5 flex items-baseline gap-1.5">
-              <span id="kpiNoHelmetTotal" class="text-2xl font-bold text-rose-400 sm:text-3xl">0</span>
-              <span class="text-xs text-slate-400">คน</span>
-            </div>
-            <div id="kpiNoHelmetLive" class="mt-1 text-[11px] text-slate-500">เฟรมล่าสุด: 0 คน</div>
-          </div>
-
-          <div class="surface rounded-2xl p-4">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-medium text-slate-400">อัตราการสวมหมวก</span>
-              <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
-                <i data-lucide="percent" class="h-4 w-4"></i>
-              </span>
-            </div>
-            <div id="kpiRate" class="mt-2.5 text-2xl font-bold text-amber-400 sm:text-3xl">—</div>
-            <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-              <div id="kpiRateBar" class="h-full rounded-full bg-amber-400 transition-all duration-300" style="width: 0%"></div>
+            <div class="p-4 sm:p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium t-sec">อัตราการสวมหมวก</span>
+                <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/12 text-amber-400">
+                  <i data-lucide="percent" class="h-3.5 w-3.5"></i>
+                </span>
+              </div>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span id="kpiRate" class="tabular-nums text-2xl font-semibold tracking-tight t-text sm:text-3xl">—</span>
+              </div>
+              <div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800/80">
+                <div id="kpiRateBar" class="h-full rounded-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+              </div>
             </div>
           </div>
         </section>
 
         <!-- VIEW 1: LIVE DETECTION -->
         <div id="viewDetect" class="space-y-5">
-          <!-- Camera Stage Card -->
-          <div class="surface overflow-hidden rounded-2xl shadow-2xl">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-950/60 px-4 py-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <button id="btnStartCam" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition">
-                  <i data-lucide="video" class="h-4 w-4"></i>
+          <!-- Camera Viewport Card (UniFi Protect / Frigate minimalist monitor style) -->
+          <div class="t-card spotlight-card overflow-hidden rounded-2xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b t-border px-4 py-2.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="btnStartCam" type="button" class="btn-primary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium">
+                  <i data-lucide="play" class="h-3.5 w-3.5"></i>
                   <span>เปิดกล้อง</span>
                 </button>
-                <button id="btnStopCam" type="button" class="hidden inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-400 transition">
-                  <i data-lucide="square" class="h-4 w-4"></i>
-                  <span>หยุดกล้อง</span>
+                <button id="btnStopCam" type="button" class="hidden inline-flex items-center gap-1.5 rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-400 transition">
+                  <i data-lucide="square" class="h-3.5 w-3.5"></i>
+                  <span>หยุด</span>
                 </button>
-                <button id="btnSwitchCam" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 transition">
+                <button id="btnSwitchCam" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium">
                   <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>
                   <span>สลับกล้อง</span>
                 </button>
-                <button id="btnUploadImg" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 transition">
+                <button id="btnUploadImg" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium">
                   <i data-lucide="image-plus" class="h-3.5 w-3.5"></i>
                   <span>อัปโหลดรูป</span>
                 </button>
                 <input id="imageFileInput" type="file" accept="image/*" class="hidden">
               </div>
 
-              <div class="flex flex-wrap items-center gap-2">
-                <button id="btnToggleWide" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-300 hover:bg-slate-800 transition" title="สลับมุมมองพอดีกรอบ/เต็มความกว้าง">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="btnToggleWide" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs">
                   <i data-lucide="minimize-2" class="h-3.5 w-3.5"></i>
-                  <span id="wideLabel">สัดส่วนจริง (ไม่ซูม)</span>
+                  <span id="wideLabel">สัดส่วนจริง</span>
                 </button>
-                <button id="btnManualCapture" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-2 text-xs font-semibold text-sky-300 hover:bg-sky-500/25 transition">
-                  <i data-lucide="aperture" class="h-3.5 w-3.5"></i>
+                <button id="btnManualCapture" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+                  <i data-lucide="aperture" class="h-3.5 w-3.5 text-emerald-400"></i>
                   <span>บันทึกภาพ</span>
                 </button>
               </div>
             </div>
 
-            <!-- Un-zoomed natural aspect canvas container -->
-            <div id="dropZone" class="canvas-stage relative flex min-h-[340px] items-center justify-center overflow-hidden p-3 sm:p-5">
+            <!-- Stage -->
+            <div id="dropZone" class="stage-bg relative flex min-h-[340px] items-center justify-center overflow-hidden p-3 sm:p-5">
               <video id="webcamVideo" playsinline muted class="hidden"></video>
-              <canvas id="outputCanvas" class="hidden mx-auto h-auto max-h-[62vh] w-auto max-w-full rounded-xl shadow-2xl ring-1 ring-slate-800"></canvas>
+              <canvas id="outputCanvas" class="hidden mx-auto h-auto max-h-[62vh] w-auto max-w-full rounded-xl shadow-2xl ring-1 ring-white/10"></canvas>
+
+              <!-- Floating HUD pill (resolution + ms) -->
+              <div id="hudOverlay" class="pointer-events-none absolute top-3 right-3 hidden items-center gap-2 rounded-lg bg-black/65 px-2.5 py-1 font-mono text-[11px] text-zinc-200 ring-1 ring-white/10 backdrop-blur-md">
+                <span id="camResBadge">— × —</span>
+                <span class="text-zinc-500">·</span>
+                <span id="inferenceMs">— ms</span>
+              </div>
 
               <div id="webcamEmpty" class="flex flex-col items-center justify-center p-8 text-center">
-                <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-400 ring-1 ring-sky-500/30">
-                  <i data-lucide="camera" class="h-8 w-8"></i>
+                <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-900 text-zinc-300 ring-1 ring-zinc-800">
+                  <i data-lucide="camera" class="h-6 w-6"></i>
                 </div>
-                <p class="text-base font-semibold text-white">พร้อมเปิดกล้องตรวจจับหมวกกันน็อค</p>
-                <p class="mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
-                  ระบบปรับให้ใช้ความละเอียดและสัดส่วนจริงจากเลนส์กล้องโดยตรง (ไม่บังคับ Crop 16:9) จึงไม่ซูมภาพเกินจริงบนมือถือหรือคอมพิวเตอร์
-                </p>
-                <div class="mt-5 flex flex-wrap justify-center gap-2.5">
-                  <button id="btnStartCamCenter" type="button" class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition">
+                <p class="text-sm font-semibold text-zinc-100">พร้อมเปิดกล้องตรวจจับหมวกนิรภัย</p>
+                <p class="mt-1 max-w-sm text-xs text-zinc-400">แสดงภาพสัดส่วนจริงจากเลนส์โดยไม่ซูม และบันทึกภาพเหตุการณ์ลงคลังอัตโนมัติ</p>
+                <div class="mt-5 flex flex-wrap justify-center gap-2">
+                  <button id="btnStartCamCenter" type="button" class="inline-flex items-center gap-2 rounded-lg bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 transition">
                     <i data-lucide="video" class="h-4 w-4"></i>
                     <span>เปิดกล้องทันที</span>
                   </button>
-                  <button id="btnUploadCenter" type="button" class="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-5 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-700 transition">
+                  <button id="btnUploadCenter" type="button" class="inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition">
                     <i data-lucide="upload" class="h-4 w-4"></i>
                     <span>ทดสอบด้วยรูปภาพ</span>
                   </button>
                 </div>
               </div>
 
-              <div id="violationBanner" class="pointer-events-none absolute bottom-4 left-1/2 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-rose-500/60 bg-rose-950/90 px-4 py-1.5 text-xs font-semibold text-rose-200 shadow-xl backdrop-blur">
+              <div id="violationBanner" class="pointer-events-none absolute bottom-4 left-1/2 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-rose-500/40 bg-rose-950/90 px-4 py-1.5 text-xs font-semibold text-rose-200 shadow-xl backdrop-blur">
                 <i data-lucide="triangle-alert" class="h-4 w-4 text-rose-400"></i>
-                <span id="violationBannerText">ตรวจพบผู้ไม่ใส่หมวกกันน็อค!</span>
+                <span id="violationBannerText">ตรวจพบผู้ไม่ใส่หมวก!</span>
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 bg-slate-950/60 px-4 py-2.5 text-xs text-slate-400">
+            <div class="flex items-center justify-between gap-2 border-t t-border px-4 py-2.5 text-xs t-muted">
               <span id="lastFrameInfo">ยังไม่ได้เริ่มตรวจจับ</span>
-              <span id="inferenceMs" class="font-mono text-[11px] text-slate-500">— ms</span>
+              <span id="engineBadgeText" class="font-mono text-[11px]">ONNX</span>
             </div>
           </div>
 
-          <!-- Recent Saved Captures Strip -->
-          <div class="surface rounded-2xl p-4">
+          <!-- Recent Filmstrip -->
+          <div class="t-card rounded-2xl p-4">
             <div class="mb-3 flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <i data-lucide="image" class="h-4 w-4 text-sky-400"></i>
-                <h3 class="text-sm font-semibold text-white">ภาพที่บันทึกล่าสุด</h3>
-              </div>
-              <button id="btnViewAllGallery" type="button" class="text-xs font-medium text-sky-400 hover:underline">ดูคลังทั้งหมด →</button>
+              <h3 class="text-xs font-semibold uppercase tracking-wider t-sec">ภาพที่บันทึกล่าสุด</h3>
+              <button id="btnViewAllGallery" type="button" class="text-xs font-medium t-sec hover:underline">ดูทั้งหมด →</button>
             </div>
             <div id="recentThumbsGrid" class="grid grid-cols-2 gap-3 sm:grid-cols-4"></div>
           </div>
@@ -331,194 +621,189 @@
 
         <!-- VIEW 2: GALLERY -->
         <div id="viewGallery" class="hidden space-y-4">
-          <div class="surface flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" data-filter="all" class="gallery-filter rounded-xl bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950">ทั้งหมด</button>
-              <button type="button" data-filter="violation" class="gallery-filter rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-rose-300 hover:bg-slate-700">ไม่ใส่หมวก</button>
-              <button type="button" data-filter="safe" class="gallery-filter rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-slate-700">ใส่หมวกครบ</button>
+          <div class="t-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-filter="all" class="gallery-filter btn-primary rounded-lg px-3 py-1.5 text-xs font-medium">ทั้งหมด</button>
+              <button type="button" data-filter="violation" class="gallery-filter btn-secondary rounded-lg px-3 py-1.5 text-xs font-medium text-rose-400">ไม่ใส่หมวก</button>
+              <button type="button" data-filter="safe" class="gallery-filter btn-secondary rounded-lg px-3 py-1.5 text-xs font-medium text-emerald-400">ใส่หมวกครบ</button>
             </div>
-            <button id="btnClearAllRecords" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/20 transition">
+            <button id="btnClearAllRecords" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-400 hover:bg-rose-500/20 transition">
               <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
-              <span>ล้างภาพและสถิติทั้งหมด</span>
+              <span>ล้างทั้งหมด</span>
             </button>
           </div>
           <div id="fullGalleryGrid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"></div>
         </div>
 
-        <!-- VIEW 3: REPORT & ANALYTICS -->
+        <!-- VIEW 3: DAILY REPORT -->
         <div id="viewReport" class="hidden space-y-5">
-          <div class="no-print surface flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+          <div class="no-print t-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
             <div>
-              <h3 class="text-sm font-semibold text-white">รายงานสรุปผลการตรวจจับหมวกกันน็อค</h3>
-              <p id="reportGeneratedAt" class="text-xs text-slate-400">อัปเดตล่าสุดจากข้อมูลในเครื่อง</p>
+              <h3 class="text-sm font-semibold t-text">รายงานสรุปผลรายวัน</h3>
+              <p id="reportGeneratedAt" class="text-xs t-muted">อัปเดตล่าสุดจากข้อมูลในเครื่อง</p>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition">
+              <button id="btnExportCsv" type="button" class="btn-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium">
                 <i data-lucide="file-spreadsheet" class="h-4 w-4"></i>
                 <span>ส่งออก CSV</span>
               </button>
-              <button id="btnPrintReport" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 transition">
+              <button id="btnPrintReport" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium">
                 <i data-lucide="printer" class="h-4 w-4"></i>
-                <span>พิมพ์ / PDF Report</span>
+                <span>พิมพ์ / PDF</span>
               </button>
             </div>
           </div>
 
           <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <div class="surface rounded-2xl p-4 lg:col-span-8">
-              <h3 id="timelineChartTitle" class="mb-3 text-sm font-semibold text-white">สถิติรายวัน</h3>
-              <div class="relative h-72">
+            <div class="t-card rounded-2xl p-4 lg:col-span-8">
+              <h3 id="timelineChartTitle" class="mb-3 text-xs font-semibold uppercase tracking-wider t-sec">สถิติรายวัน</h3>
+              <div class="relative h-64">
                 <canvas id="timelineChart"></canvas>
               </div>
             </div>
-            <div class="surface rounded-2xl p-4 lg:col-span-4">
-              <h3 class="mb-3 text-sm font-semibold text-white">สัดส่วนการใส่หมวกกันน็อค</h3>
-              <div class="relative h-72">
+            <div class="t-card rounded-2xl p-4 lg:col-span-4">
+              <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider t-sec">สัดส่วนการสวมหมวก</h3>
+              <div class="relative h-64">
                 <canvas id="ratioChart"></canvas>
               </div>
             </div>
           </div>
 
-          <div class="surface overflow-hidden rounded-2xl">
-            <div class="border-b border-slate-800/80 px-4 py-3 flex items-center justify-between">
-              <h3 class="text-sm font-semibold text-white">สรุปสถิติรายวัน</h3>
-              <span class="text-[11px] text-slate-400">กด “ดูวันนี้” เพื่อกรองภาพและรายการของวันนั้น</span>
+          <!-- Plausible-style Daily Summary Table with Inline Compliance Bars -->
+          <div class="t-card overflow-hidden rounded-2xl">
+            <div class="flex items-center justify-between border-b t-border px-4 py-3">
+              <h3 class="text-xs font-semibold uppercase tracking-wider t-sec">สรุปสถิติรายวัน</h3>
+              <span class="text-[11px] t-muted">แถบสีด้านหลังแสดงอัตราการใส่หมวกของวันนั้น</span>
             </div>
             <div class="scroll-thin overflow-x-auto">
-              <table class="w-full min-w-[540px] text-left text-xs">
-                <thead class="bg-slate-950 text-[11px] uppercase tracking-wide text-slate-400">
+              <table class="w-full min-w-[520px] text-left text-xs">
+                <thead class="border-b t-border text-[11px] t-muted">
                   <tr>
-                    <th class="px-4 py-2.5">วันที่</th>
-                    <th class="px-4 py-2.5">รายการภาพ</th>
-                    <th class="px-4 py-2.5 text-emerald-400">ใส่หมวก (คน)</th>
-                    <th class="px-4 py-2.5 text-rose-400">ไม่ใส่หมวก (คน)</th>
-                    <th class="px-4 py-2.5 text-amber-400">อัตราใส่หมวก</th>
-                    <th class="no-print px-4 py-2.5 text-right">จัดการ</th>
+                    <th class="px-4 py-2.5 font-medium">วันที่</th>
+                    <th class="px-4 py-2.5 font-medium">จำนวนภาพ</th>
+                    <th class="px-4 py-2.5 font-medium text-emerald-400">ใส่หมวก</th>
+                    <th class="px-4 py-2.5 font-medium text-rose-400">ไม่ใส่หมวก</th>
+                    <th class="px-4 py-2.5 font-medium">อัตราใส่หมวก</th>
+                    <th class="no-print px-4 py-2.5 text-right font-medium">ดูข้อมูล</th>
                   </tr>
                 </thead>
-                <tbody id="dailySummaryBody" class="divide-y divide-slate-800/70 text-slate-300"></tbody>
+                <tbody id="dailySummaryBody" class="divide-y t-border"></tbody>
               </table>
             </div>
           </div>
 
-          <div class="surface overflow-hidden rounded-2xl">
-            <div class="border-b border-slate-800/80 px-4 py-3">
-              <h3 class="text-sm font-semibold text-white">ตารางรายการเหตุการณ์ (คลิกรูปเพื่อเปิดดูขนาดเต็ม)</h3>
+          <!-- Event Table -->
+          <div class="t-card overflow-hidden rounded-2xl">
+            <div class="border-b t-border px-4 py-3">
+              <h3 class="text-xs font-semibold uppercase tracking-wider t-sec">รายการเหตุการณ์ (คลิกรูปเพื่อขยาย)</h3>
             </div>
             <div class="scroll-thin overflow-x-auto">
-              <table class="w-full min-w-[640px] text-left text-xs">
-                <thead class="bg-slate-950 text-[11px] uppercase tracking-wide text-slate-400">
+              <table class="w-full min-w-[560px] text-left text-xs">
+                <thead class="border-b t-border text-[11px] t-muted">
                   <tr>
-                    <th class="px-4 py-2.5">ภาพ</th>
-                    <th class="px-4 py-2.5">วัน-เวลา</th>
-                    <th class="px-4 py-2.5">แหล่งที่มา</th>
-                    <th class="px-4 py-2.5 text-emerald-400">ใส่หมวก (คน)</th>
-                    <th class="px-4 py-2.5 text-rose-400">ไม่ใส่หมวก (คน)</th>
-                    <th class="px-4 py-2.5">สถานะ</th>
+                    <th class="px-4 py-2.5 font-medium">ภาพ</th>
+                    <th class="px-4 py-2.5 font-medium">วัน-เวลา</th>
+                    <th class="px-4 py-2.5 font-medium">แหล่งที่มา</th>
+                    <th class="px-4 py-2.5 font-medium text-emerald-400">ใส่หมวก</th>
+                    <th class="px-4 py-2.5 font-medium text-rose-400">ไม่ใส่หมวก</th>
+                    <th class="px-4 py-2.5 font-medium">สถานะ</th>
                   </tr>
                 </thead>
-                <tbody id="reportTableBody" class="divide-y divide-slate-800/70 text-slate-300"></tbody>
+                <tbody id="reportTableBody" class="divide-y t-border"></tbody>
               </table>
             </div>
           </div>
         </div>
 
-        <!-- VIEW 5: SETTINGS -->
-        <div id="viewSettings" class="hidden space-y-5">
+        <!-- VIEW 4: SETTINGS -->
+        <div id="viewSettings" class="hidden">
           <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <!-- AI Engine Card -->
-            <div class="surface rounded-2xl p-5 space-y-4">
-              <div class="flex items-center gap-2">
-                <i data-lucide="cpu" class="h-4 w-4 text-sky-400"></i>
-                <h3 class="text-sm font-semibold text-white">เลือกเอนจินโมเดล AI</h3>
+            <!-- Model Card -->
+            <div class="t-card rounded-2xl p-5 space-y-4">
+              <div>
+                <h3 class="text-sm font-semibold t-text">โมเดลตรวจจับ AI</h3>
+                <p class="mt-0.5 text-xs t-muted">โหลดไฟล์ <code>./best.onnx</code> อัตโนมัติ หรือเลือกไฟล์จากเครื่อง</p>
               </div>
 
-              <div class="grid grid-cols-1 gap-2.5">
-                <button id="engineOnnxBtn" type="button" class="rounded-xl border border-sky-500/60 bg-sky-500/10 p-3.5 text-left transition">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-sky-300">โมเดล .onnx ของคุณ (YOLOv8 / YOLOv11)</span>
-                    <span class="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-semibold text-sky-300">แนะนำ</span>
-                  </div>
-                  <p class="mt-1 text-[11px] text-slate-400">โหลด <code>./best.onnx</code> อัตโนมัติบนโฮสต์ หรือเลือกไฟล์จากเครื่องด้านล่าง</p>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="engineOnnxBtn" type="button" class="nav-btn-active rounded-xl border p-3 text-left text-xs transition">
+                  <div class="font-semibold">YOLOv11 (.onnx)</div>
+                  <div class="mt-0.5 text-[11px] t-muted">โมเดลที่เทรนเอง</div>
                 </button>
-
-                <button id="engineCocoBtn" type="button" class="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 text-left hover:border-slate-700 transition">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-slate-200">โหมดสำรอง (COCO-SSD)</span>
-                    <span class="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">ทดสอบเร็ว</span>
-                  </div>
-                  <p class="mt-1 text-[11px] text-slate-400">ตรวจจับรถจักรยานยนต์ (<code>motorcycle</code>) และคน (<code>person</code>) ชั่วคราวระหว่างรอเทรนโมเดล</p>
+                <button id="engineCocoBtn" type="button" class="btn-secondary rounded-xl p-3 text-left text-xs transition">
+                  <div class="font-semibold">COCO-SSD</div>
+                  <div class="mt-0.5 text-[11px] t-muted">โหมดทดสอบเร็ว</div>
                 </button>
               </div>
 
-              <div id="onnxControls" class="surface-subtle space-y-3 rounded-xl p-3.5">
+              <div id="onnxControls" class="t-subtle space-y-3 rounded-xl p-3.5">
                 <div>
-                  <label class="mb-1 block text-xs font-medium text-slate-300">อัปโหลดไฟล์โมเดล (.onnx)</label>
-                  <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-700 bg-slate-900 px-3 py-2.5 text-xs text-slate-300 hover:border-sky-500/60 hover:text-sky-300 transition">
-                    <i data-lucide="file-box" class="h-4 w-4"></i>
+                  <label class="mb-1.5 block text-xs font-medium t-sec">ไฟล์โมเดล (.onnx)</label>
+                  <label class="btn-secondary flex cursor-pointer items-center justify-center gap-2 rounded-lg border-dashed px-3 py-2.5 text-xs">
+                    <i data-lucide="file-box" class="h-4 w-4 t-muted"></i>
                     <span id="onnxFileLabel">เลือกไฟล์ best.onnx</span>
                     <input id="onnxFileInput" type="file" accept=".onnx" class="hidden">
                   </label>
                 </div>
 
                 <div>
-                  <label for="onnxClassesInput" class="mb-1 block text-xs text-slate-300">ชื่อ Class ตามลำดับใน data.yaml</label>
-                  <input id="onnxClassesInput" type="text" value="helmet, no_helmet" class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 focus:border-sky-500 focus:outline-none">
+                  <label for="onnxClassesInput" class="mb-1.5 block text-xs t-sec">ชื่อ Class (ตามลำดับ data.yaml)</label>
+                  <input id="onnxClassesInput" type="text" value="helmet, no_helmet" class="w-full rounded-lg border t-border bg-transparent px-3 py-2 text-xs t-text focus:border-emerald-500 focus:outline-none">
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
                   <div>
-                    <label for="onnxSizeSelect" class="mb-1 block text-xs text-slate-400">ขนาด Input (imgsz)</label>
-                    <select id="onnxSizeSelect" class="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs text-slate-200">
-                      <option value="320">320 × 320 (เร็ว)</option>
-                      <option value="640" selected>640 × 640 (มาตรฐาน)</option>
+                    <label for="onnxSizeSelect" class="mb-1 block text-xs t-sec">ขนาด Input</label>
+                    <select id="onnxSizeSelect" class="w-full rounded-lg border t-border bg-transparent px-2.5 py-2 text-xs t-text focus:outline-none">
+                      <option value="320" class="bg-zinc-900">320 × 320</option>
+                      <option value="640" selected class="bg-zinc-900">640 × 640</option>
                     </select>
                   </div>
                   <div>
-                    <label for="iouSlider" class="mb-1 block text-xs text-slate-400">IoU NMS: <span id="iouVal" class="font-mono text-sky-300">0.45</span></label>
+                    <label for="iouSlider" class="mb-1 block text-xs t-sec">IoU: <span id="iouVal" class="font-mono t-text">0.45</span></label>
                     <input id="iouSlider" type="range" min="0.20" max="0.80" step="0.05" value="0.45" class="mt-2.5 w-full">
                   </div>
                 </div>
               </div>
             </div>
 
-            <!-- Detection & Camera Settings Card -->
-            <div class="surface rounded-2xl p-5 space-y-4">
-              <div class="flex items-center gap-2">
-                <i data-lucide="settings-2" class="h-4 w-4 text-sky-400"></i>
-                <h3 class="text-sm font-semibold text-white">การตรวจจับและการบันทึกภาพอัตโนมัติ</h3>
+            <!-- Capture & Alert Card -->
+            <div class="t-card rounded-2xl p-5 space-y-4">
+              <div>
+                <h3 class="text-sm font-semibold t-text">การตรวจจับและบันทึกภาพ</h3>
+                <p class="mt-0.5 text-xs t-muted">ปรับความไวและช่วงหน่วงเวลาก่อนบันทึกภาพซ้ำ</p>
               </div>
 
               <div>
-                <div class="mb-1 flex items-center justify-between text-xs">
-                  <span class="text-slate-300">ความมั่นใจขั้นต่ำ (Confidence)</span>
-                  <span id="confVal" class="font-mono font-semibold text-sky-400">0.45</span>
+                <div class="mb-1.5 flex items-center justify-between text-xs">
+                  <span class="t-sec">ความมั่นใจขั้นต่ำ (Confidence)</span>
+                  <span id="confVal" class="font-mono font-medium t-text">0.45</span>
                 </div>
                 <input id="confSlider" type="range" min="0.15" max="0.90" step="0.05" value="0.45" class="w-full">
               </div>
 
               <div>
-                <div class="mb-1 flex items-center justify-between text-xs">
-                  <span class="text-slate-300">หน่วงเวลาก่อนบันทึกภาพซ้ำ</span>
-                  <span id="cooldownVal" class="font-mono font-semibold text-sky-400">4 วินาที</span>
+                <div class="mb-1.5 flex items-center justify-between text-xs">
+                  <span class="t-sec">หน่วงเวลาก่อนบันทึกภาพซ้ำ</span>
+                  <span id="cooldownVal" class="font-mono font-medium t-text">4 วินาที</span>
                 </div>
                 <input id="cooldownSlider" type="range" min="1" max="15" step="1" value="4" class="w-full">
               </div>
 
-              <div class="space-y-3 pt-2">
-                <label class="surface-subtle flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs text-slate-200">
+              <div class="space-y-2 pt-1">
+                <label class="t-subtle flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs t-text">
                   <span>บันทึกภาพอัตโนมัติเมื่อตรวจจับเจอ</span>
-                  <input id="toggleAutoSave" type="checkbox" checked class="h-4 w-4 rounded accent-sky-500">
+                  <input id="toggleAutoSave" type="checkbox" checked class="h-4 w-4 rounded accent-emerald-500">
                 </label>
 
-                <label class="surface-subtle flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs text-slate-200">
-                  <span>บันทึกเฉพาะกรณีไม่ใส่หมวกกันน็อค</span>
-                  <input id="toggleSaveOnlyViolation" type="checkbox" class="h-4 w-4 rounded accent-sky-500">
+                <label class="t-subtle flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs t-text">
+                  <span>บันทึกเฉพาะกรณีไม่ใส่หมวก</span>
+                  <input id="toggleSaveOnlyViolation" type="checkbox" class="h-4 w-4 rounded accent-emerald-500">
                 </label>
 
-                <label class="surface-subtle flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs text-slate-200">
-                  <span>เสียงแจ้งเตือนเมื่อพบผู้ไม่ใส่หมวก</span>
-                  <input id="toggleAudioAlert" type="checkbox" class="h-4 w-4 rounded accent-sky-500">
+                <label class="t-subtle flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs t-text">
+                  <span>เสียงแจ้งเตือนเมื่อไม่ใส่หมวก</span>
+                  <input id="toggleAudioAlert" type="checkbox" class="h-4 w-4 rounded accent-emerald-500">
                 </label>
               </div>
             </div>
@@ -531,6 +816,18 @@
   <script>
     (function () {
       'use strict';
+
+      // ---------- Theme ----------
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        const lbl = document.getElementById('themeLabel');
+        const icon = document.getElementById('themeIcon');
+        if (lbl) lbl.textContent = theme === 'dark' ? 'โหมดสว่าง' : 'โหมดมืด';
+        if (icon) icon.setAttribute('data-lucide', theme === 'dark' ? 'sun' : 'moon');
+        try { localStorage.setItem('motohelmet_theme', theme); } catch (_) {}
+        refreshIcons();
+        if (state && state.view === 'report') renderReport();
+      }
 
       // ---------- IndexedDB ----------
       const DB_NAME = 'motohelmet_ai_v2';
@@ -551,18 +848,9 @@
           } catch (_) { resolve(null); }
         });
       }
-      function dbPut(rec) {
-        if (!db) return;
-        try { db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).put(rec); } catch (_) {}
-      }
-      function dbDelete(id) {
-        if (!db) return;
-        try { db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).delete(id); } catch (_) {}
-      }
-      function dbClear() {
-        if (!db) return;
-        try { db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).clear(); } catch (_) {}
-      }
+      function dbPut(rec) { if (db) { try { db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).put(rec); } catch (_) {} } }
+      function dbDelete(id) { if (db) { try { db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).delete(id); } catch (_) {} } }
+      function dbClear() { if (db) { try { db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).clear(); } catch (_) {} } }
       function dbLoadAll() {
         return new Promise((resolve) => {
           if (!db) { resolve([]); return; }
@@ -612,12 +900,15 @@
         sidebarBackdrop: document.getElementById('sidebarBackdrop'),
         btnOpenSidebar: document.getElementById('btnOpenSidebar'),
         btnCloseSidebar: document.getElementById('btnCloseSidebar'),
+        btnThemeToggle: document.getElementById('btnThemeToggle'),
         pageTitle: document.getElementById('pageTitle'),
         pageSubtitle: document.getElementById('pageSubtitle'),
         sidebarLiveDot: document.getElementById('sidebarLiveDot'),
         fpsSideLabel: document.getElementById('fpsSideLabel'),
         liveBadge: document.getElementById('liveBadge'),
+        hudOverlay: document.getElementById('hudOverlay'),
         camResBadge: document.getElementById('camResBadge'),
+        inferenceMs: document.getElementById('inferenceMs'),
         modelStatusDot: document.getElementById('modelStatusDot'),
         modelStatusText: document.getElementById('modelStatusText'),
         navDetectBtn: document.getElementById('navDetectBtn'),
@@ -626,8 +917,6 @@
         navReportBtn: document.getElementById('navReportBtn'),
         navSettingsBtn: document.getElementById('navSettingsBtn'),
         kpiSection: document.getElementById('kpiSection'),
-        kpiMotoTotal: document.getElementById('kpiMotoTotal'),
-        kpiMotoLive: document.getElementById('kpiMotoLive'),
         kpiHelmetTotal: document.getElementById('kpiHelmetTotal'),
         kpiHelmetLive: document.getElementById('kpiHelmetLive'),
         kpiNoHelmetTotal: document.getElementById('kpiNoHelmetTotal'),
@@ -655,17 +944,17 @@
         violationBanner: document.getElementById('violationBanner'),
         violationBannerText: document.getElementById('violationBannerText'),
         lastFrameInfo: document.getElementById('lastFrameInfo'),
-        inferenceMs: document.getElementById('inferenceMs'),
+        engineBadgeText: document.getElementById('engineBadgeText'),
         recentThumbsGrid: document.getElementById('recentThumbsGrid'),
         btnViewAllGallery: document.getElementById('btnViewAllGallery'),
         fullGalleryGrid: document.getElementById('fullGalleryGrid'),
         btnClearAllRecords: document.getElementById('btnClearAllRecords'),
+        dateFilterSelect: document.getElementById('dateFilterSelect'),
         reportGeneratedAt: document.getElementById('reportGeneratedAt'),
         btnExportCsv: document.getElementById('btnExportCsv'),
         btnPrintReport: document.getElementById('btnPrintReport'),
-        dateFilterSelect: document.getElementById('dateFilterSelect'),
-        dailySummaryBody: document.getElementById('dailySummaryBody'),
         timelineChartTitle: document.getElementById('timelineChartTitle'),
+        dailySummaryBody: document.getElementById('dailySummaryBody'),
         reportTableBody: document.getElementById('reportTableBody'),
         engineOnnxBtn: document.getElementById('engineOnnxBtn'),
         engineCocoBtn: document.getElementById('engineCocoBtn'),
@@ -707,37 +996,29 @@
 
       function showToast(msg, type) {
         const icons = { success: '✓', error: '✕', warn: '⚠', info: 'ℹ' };
-        const colors = { success: 'text-emerald-400', error: 'text-rose-400', warn: 'text-amber-400', info: 'text-sky-400' };
+        const colors = { success: 'text-emerald-400', error: 'text-rose-400', warn: 'text-amber-400', info: 'text-zinc-400' };
         el.toastIcon.textContent = icons[type] || 'ℹ';
-        el.toastIcon.className = 'mt-0.5 font-bold ' + (colors[type] || 'text-sky-400');
+        el.toastIcon.className = 'mt-0.5 font-bold ' + (colors[type] || 'text-emerald-400');
         el.toastText.textContent = msg;
-        el.toast.classList.remove('hidden');
+        el.toast.classList.remove('hidden', 'toast-animate');
+        void el.toast.offsetWidth;
+        el.toast.classList.add('toast-animate');
         if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 3500);
+        toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 3200);
       }
 
       function setModelStatus(text, tone) {
         el.modelStatusText.textContent = text;
         el.modelStatusDot.className = 'h-2 w-2 rounded-full';
-        if (tone === 'ready') {
-          el.modelStatusDot.classList.add('bg-emerald-400');
-        } else if (tone === 'loading') {
-          el.modelStatusDot.classList.add('bg-amber-400', 'animate-pulse');
-        } else if (tone === 'error') {
-          el.modelStatusDot.classList.add('bg-rose-500');
-        } else {
-          el.modelStatusDot.classList.add('bg-amber-400');
-        }
+        if (tone === 'ready') el.modelStatusDot.classList.add('bg-emerald-400');
+        else if (tone === 'loading') el.modelStatusDot.classList.add('bg-amber-400', 'animate-pulse');
+        else if (tone === 'error') el.modelStatusDot.classList.add('bg-rose-500');
+        else el.modelStatusDot.classList.add('bg-zinc-500');
       }
 
       function setSidebarOpen(open) {
-        if (open) {
-          el.sidebar.classList.remove('-translate-x-full');
-          el.sidebarBackdrop.classList.remove('hidden');
-        } else {
-          el.sidebar.classList.add('-translate-x-full');
-          el.sidebarBackdrop.classList.add('hidden');
-        }
+        el.sidebar.classList.toggle('-translate-x-full', !open);
+        el.sidebarBackdrop.classList.toggle('hidden', !open);
       }
 
       function playAlertBeep() {
@@ -755,7 +1036,7 @@
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
           osc.frequency.setValueAtTime(860, audioCtx.currentTime);
-          gain.gain.setValueAtTime(0.07, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
           gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
@@ -764,51 +1045,74 @@
         } catch (_) {}
       }
 
-      // ---------- Class Categorizer ----------
       function classifyLabel(raw) {
         const n = (raw || '').toLowerCase().trim();
-        if (n.includes('motor') || n.includes('bike') || n.includes('scooter') || n.includes('cycle') || n === 'moto') {
-          return 'motorcycle';
-        }
         const isNeg = n.includes('no_') || n.includes('no-') || n.includes('no ') || n.startsWith('no') || n.includes('without') || n.includes('bare') || n.includes('unhelmet');
-        if (isNeg && (n.includes('helmet') || n.includes('hat') || n.includes('head'))) {
-          return 'no_helmet';
-        }
-        if (n.includes('helmet') || n.includes('with_helmet') || n.includes('safe')) {
-          return 'helmet';
-        }
+        if (isNeg && (n.includes('helmet') || n.includes('hat') || n.includes('head'))) return 'no_helmet';
+        if (n.includes('helmet') || n.includes('with_helmet') || n.includes('safe')) return 'helmet';
         if (n === 'head' || n === 'no_helmet') return 'no_helmet';
         return 'other';
+      }
+
+      // ---------- Date helpers ----------
+      function getLocalDateKey(d) {
+        const dt = d instanceof Date ? d : new Date(d);
+        if (isNaN(dt.getTime())) return '';
+        return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+      }
+
+      function formatThaiDateLabel(dateKey) {
+        if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return dateKey || '-';
+        const [y, m, d] = dateKey.split('-').map(Number);
+        return new Date(y, m - 1, d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      function getFilteredRecords() {
+        if (state.selectedDate === 'all') return state.records;
+        const target = state.selectedDate === 'today' ? getLocalDateKey(new Date()) : state.selectedDate;
+        return state.records.filter((r) => (r.dateKey || getLocalDateKey(r.timestamp)) === target);
+      }
+
+      function refreshDateOptions() {
+        const todayKey = getLocalDateKey(new Date());
+        const days = Array.from(new Set(state.records.map((r) => r.dateKey || getLocalDateKey(r.timestamp)).filter(Boolean)));
+        days.sort((a, b) => b.localeCompare(a));
+        const prev = state.selectedDate;
+        let opts = '<option value="today" class="bg-zinc-900">วันนี้ (' + formatThaiDateLabel(todayKey) + ')</option>';
+        opts += '<option value="all" class="bg-zinc-900">ทุกวัน (' + days.length + ' วัน)</option>';
+        days.filter((d) => d !== todayKey).forEach((d) => {
+          opts += '<option value="' + d + '" class="bg-zinc-900">' + formatThaiDateLabel(d) + '</option>';
+        });
+        el.dateFilterSelect.innerHTML = opts;
+        if (prev === 'today' || prev === 'all' || days.includes(prev)) el.dateFilterSelect.value = prev;
+        else { state.selectedDate = 'today'; el.dateFilterSelect.value = 'today'; }
       }
 
       // ---------- Model Loaders ----------
       async function tryAutoLoadBestOnnx() {
         if (!window.ort || !/^https?:/.test(window.location.protocol)) {
-          setModelStatus('ยังไม่มีไฟล์ best.onnx', 'idle');
+          setModelStatus('รอไฟล์ best.onnx', 'idle');
           return false;
         }
         try {
           window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
           const resp = await fetch('./best.onnx', { method: 'HEAD' });
-          if (!resp.ok) {
-            setModelStatus('ยังไม่มีไฟล์ best.onnx', 'idle');
-            return false;
-          }
-          setModelStatus('กำลังโหลด ./best.onnx...', 'loading');
+          if (!resp.ok) { setModelStatus('รอไฟล์ best.onnx', 'idle'); return false; }
+          setModelStatus('กำลังโหลด best.onnx...', 'loading');
           state.onnxSession = await window.ort.InferenceSession.create('./best.onnx', { executionProviders: ['wasm'] });
           state.onnxModelName = 'best.onnx';
           el.onnxFileLabel.textContent = 'โหลดอัตโนมัติ: best.onnx';
-          setModelStatus('ONNX: best.onnx พร้อม', 'ready');
+          setModelStatus('ONNX: best.onnx', 'ready');
           showToast('โหลดโมเดล best.onnx อัตโนมัติสำเร็จ', 'success');
           return true;
         } catch (_) {
-          setModelStatus('ยังไม่มีไฟล์ best.onnx', 'idle');
+          setModelStatus('รอไฟล์ best.onnx', 'idle');
           return false;
         }
       }
 
       async function loadOnnxFromFile(file) {
-        if (!window.ort) { showToast('ไม่พบไลบรารี ONNX Runtime Web', 'error'); return; }
+        if (!window.ort) { showToast('ไม่พบ ONNX Runtime Web', 'error'); return; }
         setModelStatus('กำลังโหลด ' + file.name + '...', 'loading');
         try {
           window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
@@ -816,6 +1120,7 @@
           state.onnxSession = await window.ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
           state.onnxModelName = file.name;
           state.engine = 'onnx';
+          el.engineBadgeText.textContent = 'ONNX';
           el.onnxFileLabel.textContent = file.name;
           setModelStatus('ONNX: ' + file.name, 'ready');
           showToast('โหลดโมเดล ' + file.name + ' สำเร็จ', 'success');
@@ -835,16 +1140,13 @@
         try {
           if (!window.cocoSsd) throw new Error('no cocoSsd');
           state.cocoModel = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
-          setModelStatus('COCO-SSD (โหมดสำรอง)', 'ready');
-          showToast('เปิดโหมดสำรอง COCO-SSD แล้ว', 'success');
+          setModelStatus('COCO-SSD (ทดสอบ)', 'ready');
           return state.cocoModel;
         } catch (_) {
           setModelStatus('โหลด COCO-SSD ไม่สำเร็จ', 'error');
-          showToast('โหลดโมเดลสำรองจาก CDN ไม่ได้', 'error');
+          showToast('โหลดโมเดลสำรองไม่สำเร็จ', 'error');
           return null;
-        } finally {
-          state.cocoLoading = false;
-        }
+        } finally { state.cocoLoading = false; }
       }
 
       // ---------- ONNX YOLO Inference ----------
@@ -939,18 +1241,21 @@
           el.outputCanvas.width = srcW;
           el.outputCanvas.height = srcH;
         }
+        el.hudOverlay.classList.remove('hidden');
+        el.hudOverlay.classList.add('flex');
         el.camResBadge.textContent = srcW + ' × ' + srcH;
+        el.inferenceMs.textContent = Math.round(ms) + ' ms';
         ctx.drawImage(sourceEl, 0, 0, srcW, srcH);
 
-        let motoCount = 0, helmetCount = 0, noHelmetCount = 0;
+        let helmetCount = 0, noHelmetCount = 0;
         const fontSize = Math.max(13, Math.round(srcW / 56));
         const lw = Math.max(2, Math.round(srcW / 270));
 
         detections.forEach((d) => {
           if (state.engine === 'onnx' && d.kind !== 'helmet' && d.kind !== 'no_helmet') return;
-          let stroke = '#94a3b8', textPrefix = d.label;
+          let stroke = '#a1a1aa', textPrefix = d.label;
           if (d.kind === 'helmet') { helmetCount++; stroke = '#10b981'; textPrefix = 'ใส่หมวก'; }
-          else if (d.kind === 'no_helmet') { noHelmetCount++; stroke = '#ef4444'; textPrefix = 'ไม่ใส่หมวก'; }
+          else if (d.kind === 'no_helmet') { noHelmetCount++; stroke = '#f43f5e'; textPrefix = 'ไม่ใส่หมวก'; }
 
           ctx.lineWidth = lw;
           ctx.strokeStyle = stroke;
@@ -964,25 +1269,23 @@
           const ly = d.y >= bh + 2 ? d.y - bh - 2 : d.y + 2;
           ctx.fillStyle = stroke;
           ctx.fillRect(lx, ly, tw + 14, bh);
-          ctx.fillStyle = '#0f172a';
+          ctx.fillStyle = '#09090b';
           ctx.textBaseline = 'middle';
           ctx.fillText(tag, lx + 7, ly + bh / 2 + 0.5);
         });
 
-        el.kpiMotoLive.textContent = 'เฟรมล่าสุด: ' + motoCount + ' คัน';
         el.kpiHelmetLive.textContent = 'เฟรมล่าสุด: ' + helmetCount + ' คน';
         el.kpiNoHelmetLive.textContent = 'เฟรมล่าสุด: ' + noHelmetCount + ' คน';
-        el.inferenceMs.textContent = Math.round(ms) + ' ms';
         el.lastFrameInfo.textContent = 'เฟรมล่าสุด: ใส่หมวก ' + helmetCount + ' คน · ไม่ใส่หมวก ' + noHelmetCount + ' คน';
 
         if (noHelmetCount > 0) {
-          el.kpiNoHelmetCard.classList.add('alert-ring', 'border-rose-500/60');
+          el.kpiNoHelmetCard.classList.add('alert-ring');
           el.violationBanner.classList.remove('hidden');
           el.violationBanner.classList.add('flex');
-          el.violationBannerText.textContent = 'ตรวจพบผู้ไม่ใส่หมวกกันน็อค ' + noHelmetCount + ' คน!';
+          el.violationBannerText.textContent = 'ตรวจพบผู้ไม่ใส่หมวก ' + noHelmetCount + ' คน!';
           playAlertBeep();
         } else {
-          el.kpiNoHelmetCard.classList.remove('alert-ring', 'border-rose-500/60');
+          el.kpiNoHelmetCard.classList.remove('alert-ring');
           el.violationBanner.classList.add('hidden');
           el.violationBanner.classList.remove('flex');
         }
@@ -991,53 +1294,12 @@
         const meetsFilter = state.saveOnlyViolation ? (noHelmetCount > 0) : hasAny;
         const now = Date.now();
         if (forceSave || (state.autoSave && meetsFilter && (now - state.lastSavedAt) >= state.cooldownSec * 1000)) {
-          saveSnapshotRecord(motoCount, helmetCount, noHelmetCount);
+          saveSnapshotRecord(helmetCount, noHelmetCount);
           state.lastSavedAt = now;
         }
       }
 
-      function getLocalDateKey(d) {
-        const dt = d instanceof Date ? d : new Date(d);
-        if (isNaN(dt.getTime())) return '';
-        const y = dt.getFullYear();
-        const m = String(dt.getMonth() + 1).padStart(2, '0');
-        const day = String(dt.getDate()).padStart(2, '0');
-        return y + '-' + m + '-' + day;
-      }
-
-      function formatThaiDateLabel(dateKey) {
-        if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return dateKey || '-';
-        const [y, m, d] = dateKey.split('-').map(Number);
-        const dt = new Date(y, m - 1, d);
-        return dt.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
-      }
-
-      function getFilteredRecords() {
-        if (state.selectedDate === 'all') return state.records;
-        const target = state.selectedDate === 'today' ? getLocalDateKey(new Date()) : state.selectedDate;
-        return state.records.filter((r) => (r.dateKey || getLocalDateKey(r.timestamp)) === target);
-      }
-
-      function refreshDateOptions() {
-        const todayKey = getLocalDateKey(new Date());
-        const days = Array.from(new Set(state.records.map((r) => r.dateKey || getLocalDateKey(r.timestamp)).filter(Boolean)));
-        days.sort((a, b) => b.localeCompare(a));
-        const prev = state.selectedDate;
-        let opts = '<option value="today" class="bg-slate-900">วันนี้ (' + formatThaiDateLabel(todayKey) + ')</option>';
-        opts += '<option value="all" class="bg-slate-900">ทุกวันรวมกัน (' + days.length + ' วัน)</option>';
-        days.filter((d) => d !== todayKey).forEach((d) => {
-          opts += '<option value="' + d + '" class="bg-slate-900">' + formatThaiDateLabel(d) + '</option>';
-        });
-        el.dateFilterSelect.innerHTML = opts;
-        if (prev === 'today' || prev === 'all' || days.includes(prev)) {
-          el.dateFilterSelect.value = prev;
-        } else {
-          state.selectedDate = 'today';
-          el.dateFilterSelect.value = 'today';
-        }
-      }
-
-      function saveSnapshotRecord(moto, helmet, noHelmet) {
+      function saveSnapshotRecord(helmet, noHelmet) {
         if (el.outputCanvas.width === 0) return;
         const maxW = 720;
         const s = Math.min(1, maxW / el.outputCanvas.width);
@@ -1053,12 +1315,12 @@
           displayTime: now.toLocaleString('th-TH', { hour12: false }),
           shortTime: now.toLocaleTimeString('th-TH', { hour12: false }),
           source: state.source === 'webcam' ? 'กล้องสด' : 'อัปโหลดรูป',
-          moto, helmet, noHelmet,
-          status: noHelmet > 0 ? 'violation' : (helmet > 0 ? 'safe' : 'moto_only'),
+          helmet, noHelmet,
+          status: noHelmet > 0 ? 'violation' : 'safe',
           imageData
         };
         state.records.unshift(rec);
-        if (state.records.length > 300) { dbDelete(state.records.pop().id); }
+        if (state.records.length > 300) dbDelete(state.records.pop().id);
         dbPut(rec);
         updateTotalsAndViews();
       }
@@ -1066,9 +1328,8 @@
       function updateTotalsAndViews() {
         refreshDateOptions();
         const filtered = getFilteredRecords();
-        let tm = 0, th = 0, tn = 0;
-        filtered.forEach((r) => { tm += r.moto; th += r.helmet; tn += r.noHelmet; });
-        el.kpiMotoTotal.textContent = String(tm);
+        let th = 0, tn = 0;
+        filtered.forEach((r) => { th += (r.helmet || 0); tn += (r.noHelmet || 0); });
         el.kpiHelmetTotal.textContent = String(th);
         el.kpiNoHelmetTotal.textContent = String(tn);
         el.navGalleryCount.textContent = String(filtered.length);
@@ -1093,17 +1354,17 @@
         const recent = getFilteredRecords().slice(0, 4);
         if (recent.length === 0) {
           el.recentThumbsGrid.innerHTML =
-            '<div class="col-span-full rounded-xl border border-dashed border-slate-800 py-7 text-center text-xs text-slate-500">ยังไม่มีภาพที่บันทึก — เมื่อตรวจจับพบ ระบบจะแคปภาพและเก็บไว้ที่นี่อัตโนมัติ</div>';
+            '<div class="col-span-full rounded-xl border border-dashed t-border py-7 text-center text-xs t-muted">ยังไม่มีภาพที่บันทึกในวันที่เลือก</div>';
           return;
         }
         el.recentThumbsGrid.innerHTML = recent.map((r) => {
-          const badge = r.noHelmet > 0
+          const badge = (r.noHelmet || 0) > 0
             ? '<span class="rounded bg-rose-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">ไม่ใส่ ' + r.noHelmet + '</span>'
-            : '<span class="rounded bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-950">ใส่ ' + r.helmet + '</span>';
-          return '<button type="button" data-open-id="' + r.id + '" class="group surface-subtle overflow-hidden rounded-xl text-left hover:border-sky-500/60 transition">' +
+            : '<span class="rounded bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-950">ใส่ ' + (r.helmet || 0) + '</span>';
+          return '<button type="button" data-open-id="' + r.id + '" class="group t-subtle overflow-hidden rounded-xl text-left transition hover:border-zinc-500">' +
             '<img src="' + r.imageData + '" alt="snapshot" class="aspect-video w-full object-cover group-hover:scale-105 transition">' +
-            '<div class="p-2 text-[10px]">' +
-              '<div class="flex items-center justify-between"><span class="font-mono text-slate-400">' + r.shortTime + '</span>' + badge + '</div>' +
+            '<div class="flex items-center justify-between p-2 text-[10px]">' +
+              '<span class="font-mono t-muted">' + r.shortTime + '</span>' + badge +
             '</div></button>';
         }).join('');
         el.recentThumbsGrid.querySelectorAll('[data-open-id]').forEach((b) => b.addEventListener('click', () => openModal(b.getAttribute('data-open-id'))));
@@ -1111,27 +1372,27 @@
 
       function renderFullGallery() {
         const list = getFilteredRecords().filter((r) => {
-          if (state.galleryFilter === 'violation') return r.noHelmet > 0;
-          if (state.galleryFilter === 'safe') return r.noHelmet === 0 && r.helmet > 0;
+          if (state.galleryFilter === 'violation') return (r.noHelmet || 0) > 0;
+          if (state.galleryFilter === 'safe') return (r.noHelmet || 0) === 0 && (r.helmet || 0) > 0;
           return true;
         });
         if (list.length === 0) {
-          el.fullGalleryGrid.innerHTML = '<div class="col-span-full surface rounded-2xl py-14 text-center text-sm text-slate-500">ยังไม่มีภาพตามตัวกรองที่เลือก</div>';
+          el.fullGalleryGrid.innerHTML = '<div class="col-span-full t-card rounded-2xl py-14 text-center text-xs t-muted">ไม่พบภาพที่บันทึกตามตัวกรองที่เลือก</div>';
           return;
         }
         el.fullGalleryGrid.innerHTML = list.map((r) => {
-          const st = r.noHelmet > 0
-            ? '<span class="rounded-full border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-300">ไม่ใส่หมวก</span>'
-            : '<span class="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">ปกติ</span>';
-          return '<div class="surface overflow-hidden rounded-2xl transition hover:border-sky-500/50">' +
-            '<button type="button" data-open-id="' + r.id + '" class="block w-full bg-slate-950">' +
+          const st = (r.noHelmet || 0) > 0
+            ? '<span class="rounded-md bg-rose-500/15 px-2 py-0.5 text-[10px] font-medium text-rose-400">ไม่ใส่หมวก</span>'
+            : '<span class="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-400">ปกติ</span>';
+          return '<div class="t-card gallery-card overflow-hidden rounded-2xl">' +
+            '<button type="button" data-open-id="' + r.id + '" class="block w-full bg-black">' +
               '<img src="' + r.imageData + '" alt="event" class="aspect-video w-full object-cover hover:opacity-90 transition">' +
             '</button>' +
             '<div class="p-3.5 text-xs space-y-2">' +
-              '<div class="flex items-center justify-between gap-2"><span class="font-mono text-slate-400">' + r.displayTime + '</span>' + st + '</div>' +
-              '<div class="flex flex-wrap gap-3 text-[11px]">' +
-                '<span class="text-emerald-300">ใส่หมวก <strong>' + r.helmet + '</strong></span>' +
-                '<span class="text-rose-300">ไม่ใส่ <strong>' + r.noHelmet + '</strong></span>' +
+              '<div class="flex items-center justify-between gap-2"><span class="font-mono text-[11px] t-muted">' + r.displayTime + '</span>' + st + '</div>' +
+              '<div class="flex gap-3 text-[11px]">' +
+                '<span class="text-emerald-400">ใส่หมวก <strong>' + (r.helmet || 0) + '</strong></span>' +
+                '<span class="text-rose-400">ไม่ใส่ <strong>' + (r.noHelmet || 0) + '</strong></span>' +
               '</div></div></div>';
         }).join('');
         el.fullGalleryGrid.querySelectorAll('[data-open-id]').forEach((b) => b.addEventListener('click', () => openModal(b.getAttribute('data-open-id'))));
@@ -1142,33 +1403,34 @@
         const scopeLabel = state.selectedDate === 'all'
           ? 'ทุกวันรวมกัน'
           : (state.selectedDate === 'today' ? 'วันนี้ (' + formatThaiDateLabel(getLocalDateKey(new Date())) + ')' : formatThaiDateLabel(state.selectedDate));
-        el.reportGeneratedAt.textContent = 'ช่วงข้อมูล: ' + scopeLabel + ' · ' + filtered.length + ' เหตุการณ์ (อัปเดต ' + new Date().toLocaleTimeString('th-TH', { hour12: false }) + ')';
+        el.reportGeneratedAt.textContent = scopeLabel + ' · ' + filtered.length + ' เหตุการณ์';
 
-        // Build daily summary map across ALL saved records
+        // Daily aggregation
         const dailyMap = {};
         state.records.forEach((r) => {
           const dk = r.dateKey || getLocalDateKey(r.timestamp);
-          if (!dailyMap[dk]) dailyMap[dk] = { dateKey: dk, events: 0, moto: 0, helmet: 0, noHelmet: 0 };
+          if (!dailyMap[dk]) dailyMap[dk] = { dateKey: dk, events: 0, helmet: 0, noHelmet: 0 };
           dailyMap[dk].events += 1;
-          dailyMap[dk].moto += r.moto;
-          dailyMap[dk].helmet += r.helmet;
-          dailyMap[dk].noHelmet += r.noHelmet;
+          dailyMap[dk].helmet += (r.helmet || 0);
+          dailyMap[dk].noHelmet += (r.noHelmet || 0);
         });
         const dailyList = Object.values(dailyMap).sort((a, b) => b.dateKey.localeCompare(a.dateKey));
 
         if (dailyList.length === 0) {
-          el.dailySummaryBody.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">ยังไม่มีสถิติรายวัน</td></tr>';
+          el.dailySummaryBody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center t-muted">ยังไม่มีสถิติรายวัน</td></tr>';
         } else {
           el.dailySummaryBody.innerHTML = dailyList.map((d) => {
             const pt = d.helmet + d.noHelmet;
-            const rate = pt > 0 ? Math.round((d.helmet / pt) * 100) + '%' : '—';
-            return '<tr class="hover:bg-slate-800/40">' +
-              '<td class="px-4 py-2.5 font-medium text-white">' + formatThaiDateLabel(d.dateKey) + '</td>' +
-              '<td class="px-4 py-2.5 text-slate-400">' + d.events + '</td>' +
-              '<td class="px-4 py-2.5 font-semibold text-emerald-400">' + d.helmet + '</td>' +
-              '<td class="px-4 py-2.5 font-semibold text-rose-400">' + d.noHelmet + '</td>' +
-              '<td class="px-4 py-2.5 font-semibold text-amber-400">' + rate + '</td>' +
-              '<td class="no-print px-4 py-2.5 text-right"><button type="button" data-pick-date="' + d.dateKey + '" class="rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-500/20">ดูวันนี้</button></td></tr>';
+            const rateNum = pt > 0 ? Math.round((d.helmet / pt) * 100) : 0;
+            const barColor = rateNum >= 80 ? 'var(--row-bar-safe)' : rateNum >= 50 ? 'var(--row-bar-warn)' : 'var(--row-bar-alert)';
+            const rowBg = pt > 0 ? 'background: linear-gradient(90deg, ' + barColor + ' ' + rateNum + '%, transparent ' + rateNum + '%);' : '';
+            return '<tr style="' + rowBg + '">' +
+              '<td class="px-4 py-2.5 font-medium t-text">' + formatThaiDateLabel(d.dateKey) + '</td>' +
+              '<td class="px-4 py-2.5 tabular-nums t-sec">' + d.events + '</td>' +
+              '<td class="px-4 py-2.5 tabular-nums font-semibold text-emerald-400">' + d.helmet + '</td>' +
+              '<td class="px-4 py-2.5 tabular-nums font-semibold text-rose-400">' + d.noHelmet + '</td>' +
+              '<td class="px-4 py-2.5 tabular-nums font-medium t-text">' + (pt > 0 ? rateNum + '%' : '—') + '</td>' +
+              '<td class="no-print px-4 py-2.5 text-right"><button type="button" data-pick-date="' + d.dateKey + '" class="btn-secondary rounded-md px-2.5 py-1 text-[11px] font-medium">เลือกวัน</button></td></tr>';
           }).join('');
           el.dailySummaryBody.querySelectorAll('[data-pick-date]').forEach((b) => {
             b.addEventListener('click', () => {
@@ -1180,30 +1442,34 @@
         }
 
         if (filtered.length === 0) {
-          el.reportTableBody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">ยังไม่มีรายการในวันที่เลือก</td></tr>';
+          el.reportTableBody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center t-muted">ยังไม่มีรายการในวันที่เลือก</td></tr>';
         } else {
           el.reportTableBody.innerHTML = filtered.map((r) => {
-            const st = r.noHelmet > 0
-              ? '<span class="rounded-full border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-300">ไม่ใส่หมวก</span>'
-              : '<span class="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">ปกติ</span>';
-            return '<tr class="hover:bg-slate-800/40">' +
-              '<td class="px-4 py-2"><button type="button" data-open-id="' + r.id + '" class="overflow-hidden rounded-md border border-slate-700 hover:border-sky-400"><img src="' + r.imageData + '" alt="thumb" class="h-10 w-16 object-cover"></button></td>' +
-              '<td class="px-4 py-2 font-mono text-[11px]">' + r.displayTime + '</td>' +
-              '<td class="px-4 py-2">' + r.source + '</td>' +
-              '<td class="px-4 py-2 font-semibold text-emerald-400">' + r.helmet + '</td>' +
-              '<td class="px-4 py-2 font-semibold text-rose-400">' + r.noHelmet + '</td>' +
+            const st = (r.noHelmet || 0) > 0
+              ? '<span class="rounded-md bg-rose-500/15 px-2 py-0.5 text-[10px] font-medium text-rose-400">ไม่ใส่หมวก</span>'
+              : '<span class="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-400">ปกติ</span>';
+            return '<tr>' +
+              '<td class="px-4 py-2"><button type="button" data-open-id="' + r.id + '" class="overflow-hidden rounded-md border t-border hover:border-zinc-400"><img src="' + r.imageData + '" alt="thumb" class="h-9 w-14 object-cover"></button></td>' +
+              '<td class="px-4 py-2 font-mono text-[11px] t-sec">' + r.displayTime + '</td>' +
+              '<td class="px-4 py-2 t-sec">' + r.source + '</td>' +
+              '<td class="px-4 py-2 tabular-nums font-semibold text-emerald-400">' + (r.helmet || 0) + '</td>' +
+              '<td class="px-4 py-2 tabular-nums font-semibold text-rose-400">' + (r.noHelmet || 0) + '</td>' +
               '<td class="px-4 py-2">' + st + '</td></tr>';
           }).join('');
           el.reportTableBody.querySelectorAll('[data-open-id]').forEach((b) => b.addEventListener('click', () => openModal(b.getAttribute('data-open-id'))));
         }
 
         if (!window.Chart) return;
+        const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+        const tickColor = isDark ? '#a1a1aa' : '#52525b';
+        const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+
         const useDailyBars = (state.selectedDate === 'all' && dailyList.length > 0);
         el.timelineChartTitle.textContent = useDailyBars ? 'สถิติสรุปรายวัน' : 'สถิติตามเหตุการณ์ของวันที่เลือก';
         const chartSrc = useDailyBars ? dailyList.slice(0, 14).reverse() : filtered.slice(0, 12).reverse();
         const chartLabels = chartSrc.length ? chartSrc.map((x) => useDailyBars ? formatThaiDateLabel(x.dateKey) : x.shortTime) : ['ยังไม่มีข้อมูล'];
-        const sumH = filtered.reduce((a, r) => a + r.helmet, 0);
-        const sumN = filtered.reduce((a, r) => a + r.noHelmet, 0);
+        const sumH = filtered.reduce((a, r) => a + (r.helmet || 0), 0);
+        const sumN = filtered.reduce((a, r) => a + (r.noHelmet || 0), 0);
 
         if (timelineChart) timelineChart.destroy();
         timelineChart = new window.Chart(document.getElementById('timelineChart'), {
@@ -1211,18 +1477,18 @@
           data: {
             labels: chartLabels,
             datasets: [
-              { label: 'ใส่หมวก (คน)', data: chartSrc.length ? chartSrc.map((x) => x.helmet) : [0], backgroundColor: '#10b981', borderRadius: 4 },
-              { label: 'ไม่ใส่หมวก (คน)', data: chartSrc.length ? chartSrc.map((x) => x.noHelmet) : [0], backgroundColor: '#ef4444', borderRadius: 4 }
+              { label: 'ใส่หมวก (คน)', data: chartSrc.length ? chartSrc.map((x) => x.helmet || 0) : [0], backgroundColor: '#10b981', borderRadius: 4 },
+              { label: 'ไม่ใส่หมวก (คน)', data: chartSrc.length ? chartSrc.map((x) => x.noHelmet || 0) : [0], backgroundColor: '#f43f5e', borderRadius: 4 }
             ]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
             scales: {
-              x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } },
-              y: { beginAtZero: true, ticks: { color: '#94a3b8', precision: 0 }, grid: { color: 'rgba(148,163,184,0.08)' } }
+              x: { ticks: { color: tickColor }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: tickColor, precision: 0 }, grid: { color: gridColor } }
             },
-            plugins: { legend: { labels: { color: '#e2e8f0' } } }
+            plugins: { legend: { labels: { color: tickColor, boxWidth: 10, usePointStyle: true } } }
           }
         });
 
@@ -1230,18 +1496,18 @@
         ratioChart = new window.Chart(document.getElementById('ratioChart'), {
           type: 'doughnut',
           data: {
-            labels: ['ใส่หมวกกันน็อค', 'ไม่ใส่หมวกกันน็อค'],
+            labels: ['ใส่หมวก', 'ไม่ใส่หมวก'],
             datasets: [{
               data: (sumH + sumN) > 0 ? [sumH, sumN] : [1, 0],
-              backgroundColor: (sumH + sumN) > 0 ? ['#10b981', '#ef4444'] : ['#1e293b', '#0f172a'],
+              backgroundColor: (sumH + sumN) > 0 ? ['#10b981', '#f43f5e'] : [isDark ? '#27272a' : '#e4e4e7', 'transparent'],
               borderWidth: 0
             }]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            cutout: '66%',
-            plugins: { legend: { position: 'bottom', labels: { color: '#e2e8f0' } } }
+            cutout: '70%',
+            plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 10, usePointStyle: true } } }
           }
         });
       }
@@ -1251,12 +1517,12 @@
         const rec = state.records.find((r) => r.id === id);
         if (!rec) return;
         state.modalRecordId = id;
-        el.modalTitle.textContent = rec.noHelmet > 0 ? '⚠ เหตุการณ์ไม่ใส่หมวกกันน็อค' : 'ภาพเหตุการณ์ที่บันทึก';
+        el.modalTitle.textContent = (rec.noHelmet || 0) > 0 ? 'เหตุการณ์ไม่ใส่หมวก' : 'ภาพเหตุการณ์ที่บันทึก';
         el.modalMeta.textContent = rec.displayTime + ' · ' + rec.source;
         el.modalImg.src = rec.imageData;
         el.modalBadges.innerHTML =
-          '<span class="rounded-full bg-emerald-500/15 px-2.5 py-1 text-emerald-300">ใส่หมวก ' + rec.helmet + ' คน</span>' +
-          '<span class="rounded-full bg-rose-500/15 px-2.5 py-1 text-rose-300">ไม่ใส่ ' + rec.noHelmet + ' คน</span>';
+          '<span class="rounded-md bg-emerald-500/15 px-2.5 py-1 text-emerald-400">ใส่หมวก ' + (rec.helmet || 0) + ' คน</span>' +
+          '<span class="rounded-md bg-rose-500/15 px-2.5 py-1 text-rose-400">ไม่ใส่ ' + (rec.noHelmet || 0) + ' คน</span>';
         el.imageModal.classList.remove('hidden');
         el.imageModal.classList.add('flex');
       }
@@ -1278,25 +1544,21 @@
               el.outputCanvas.width = srcW;
               el.outputCanvas.height = srcH;
             }
+            el.hudOverlay.classList.remove('hidden');
+            el.hudOverlay.classList.add('flex');
             el.camResBadge.textContent = srcW + ' × ' + srcH;
+            el.inferenceMs.textContent = 'รอโมเดล';
             ctx.drawImage(sourceEl, 0, 0, srcW, srcH);
-            el.lastFrameInfo.textContent = 'เปิดกล้องแล้ว (สัดส่วนจริงไม่ซูม) — อัปโหลด best.onnx หรือกด "ใช้โหมดสำรอง COCO-SSD" เพื่อเริ่มตรวจจับ';
+            el.lastFrameInfo.textContent = 'เปิดกล้องแล้ว — อัปโหลดไฟล์ best.onnx ในเมนูตั้งค่าเพื่อเริ่มตรวจจับ';
             return;
           }
         } else {
           const m = await ensureCocoModel();
-          if (!m) {
-            ctx.drawImage(sourceEl, 0, 0, srcW, srcH);
-            return;
-          }
+          if (!m) { ctx.drawImage(sourceEl, 0, 0, srcW, srcH); return; }
           const preds = await m.detect(sourceEl);
           dets = preds
             .filter((p) => p.class === 'person' && p.score >= state.confThreshold)
-            .map((p) => ({
-              x: p.bbox[0], y: p.bbox[1], w: p.bbox[2], h: p.bbox[3],
-              score: p.score, label: p.class,
-              kind: 'other'
-            }));
+            .map((p) => ({ x: p.bbox[0], y: p.bbox[1], w: p.bbox[2], h: p.bbox[3], score: p.score, label: p.class, kind: 'other' }));
         }
         drawAndProcess(sourceEl, srcW, srcH, dets, performance.now() - t0, forceSave);
       }
@@ -1309,11 +1571,7 @@
           return;
         }
         try {
-          // IMPORTANT: Do NOT force 16:9 width/height so mobile/webcam uses its native un-cropped field of view (no digital zoom!)
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: state.facingMode },
-            audio: false
-          });
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: state.facingMode }, audio: false });
           state.stream = stream;
           el.webcamVideo.srcObject = stream;
           await el.webcamVideo.play();
@@ -1346,7 +1604,7 @@
           };
           state.rafId = requestAnimationFrame(loop);
         } catch (_) {
-          showToast('เปิดกล้องไม่สำเร็จ กรุณาอนุญาตสิทธิ์กล้องในเบราว์เซอร์', 'error');
+          showToast('เปิดกล้องไม่สำเร็จ กรุณาอนุญาตสิทธิ์กล้อง', 'error');
           el.webcamEmpty.classList.remove('hidden');
           el.outputCanvas.classList.add('hidden');
         }
@@ -1373,10 +1631,10 @@
 
       // ---------- Navigation ----------
       const VIEW_META = {
-        detect: { title: 'ตรวจจับสด (Real-Time)', sub: 'เปิดกล้องแบบไม่ซูม (สัดส่วนจริงจากเลนส์) พร้อมบันทึกภาพอัตโนมัติ', showKpi: true },
-        gallery: { title: 'คลังภาพที่บันทึก', sub: 'คลิกที่ภาพใดก็ได้เพื่อขยายดูรายละเอียดหรือดาวน์โหลด', showKpi: true },
-        report: { title: 'Report & สถิติ', sub: 'สรุปจำนวนรถจักรยานยนต์ คนใส่หมวก และไม่ใส่หมวก พร้อมส่งออก CSV/PDF', showKpi: true },
-        settings: { title: 'ตั้งค่า', sub: 'เลือกโมเดล AI ปรับค่า Confidence/IoU และตั้งค่าการบันทึกภาพ', showKpi: false }
+        detect: { title: 'ตรวจจับสด', sub: 'ตรวจจับหมวกนิรภัยแบบเรียลไทม์ พร้อมบันทึกภาพรายวัน', showKpi: true },
+        gallery: { title: 'คลังภาพที่บันทึก', sub: 'คลิกภาพใดก็ได้เพื่อขยายดูหรือดาวน์โหลด', showKpi: true },
+        report: { title: 'Report รายวัน', sub: 'สรุปสถิติรายวัน กราฟ และส่งออกไฟล์ CSV / PDF', showKpi: true },
+        settings: { title: 'ตั้งค่า', sub: 'เลือกโมเดล AI และปรับเกณฑ์การตรวจจับ', showKpi: false }
       };
 
       function switchView(v) {
@@ -1394,9 +1652,12 @@
         ].forEach((x) => {
           const active = x.key === v;
           x.pane.classList.toggle('hidden', !active);
-          x.btn.className = active
-            ? 'nav-btn nav-item-active flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium transition'
-            : 'nav-btn flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-slate-100 transition';
+          if (active) {
+            x.pane.classList.remove('view-animate');
+            void x.pane.offsetWidth;
+            x.pane.classList.add('view-animate');
+          }
+          x.btn.className = 'nav-btn flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition' + (active ? ' nav-btn-active' : '');
         });
 
         setSidebarOpen(false);
@@ -1407,9 +1668,9 @@
 
       function exportCsv() {
         const rowsSrc = getFilteredRecords();
-        if (rowsSrc.length === 0) { showToast('ยังไม่มีข้อมูลในวันที่เลือกสำหรับส่งออก', 'warn'); return; }
+        if (rowsSrc.length === 0) { showToast('ยังไม่มีข้อมูลในวันที่เลือก', 'warn'); return; }
         const header = 'date,timestamp,source,with_helmet,no_helmet,status\n';
-        const rows = rowsSrc.map((r) => [r.dateKey || getLocalDateKey(r.timestamp), '"' + r.displayTime + '"', r.source, r.helmet, r.noHelmet, r.status].join(',')).join('\n');
+        const rows = rowsSrc.map((r) => [r.dateKey || getLocalDateKey(r.timestamp), '"' + r.displayTime + '"', r.source, r.helmet || 0, r.noHelmet || 0, r.status].join(',')).join('\n');
         const fname = state.selectedDate === 'all'
           ? 'motohelmet-report-all-days.csv'
           : 'motohelmet-report-' + (state.selectedDate === 'today' ? getLocalDateKey(new Date()) : state.selectedDate) + '.csv';
@@ -1422,18 +1683,15 @@
         showToast('ส่งออก ' + fname + ' สำเร็จ', 'success');
       }
 
-      function fallbackCopy(text) {
-        const ta = document.createElement('textarea');
-        ta.value = text; document.body.appendChild(ta); ta.select();
-        try { document.execCommand('copy'); showToast('คัดลอกโค้ดแล้ว', 'success'); }
-        catch (_) { showToast('คัดลอกไม่สำเร็จ', 'warn'); }
-        ta.remove();
-      }
-
       // ---------- Events ----------
       el.btnOpenSidebar.addEventListener('click', () => setSidebarOpen(true));
       el.btnCloseSidebar.addEventListener('click', () => setSidebarOpen(false));
       el.sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false));
+
+      el.btnThemeToggle.addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        applyTheme(cur === 'dark' ? 'light' : 'dark');
+      });
 
       el.navDetectBtn.addEventListener('click', () => switchView('detect'));
       el.navGalleryBtn.addEventListener('click', () => switchView('gallery'));
@@ -1452,17 +1710,11 @@
 
       el.btnToggleWide.addEventListener('click', () => {
         state.wideMode = !state.wideMode;
-        if (state.wideMode) {
-          el.outputCanvas.className = el.outputCanvas.classList.contains('hidden')
-            ? 'hidden mx-auto w-full h-auto max-h-[75vh] object-contain rounded-xl shadow-2xl ring-1 ring-slate-800'
-            : 'mx-auto w-full h-auto max-h-[75vh] object-contain rounded-xl shadow-2xl ring-1 ring-slate-800';
-          el.wideLabel.textContent = 'ขยายเต็มกว้าง';
-        } else {
-          el.outputCanvas.className = el.outputCanvas.classList.contains('hidden')
-            ? 'hidden mx-auto h-auto max-h-[62vh] w-auto max-w-full rounded-xl shadow-2xl ring-1 ring-slate-800'
-            : 'mx-auto h-auto max-h-[62vh] w-auto max-w-full rounded-xl shadow-2xl ring-1 ring-slate-800';
-          el.wideLabel.textContent = 'สัดส่วนจริง (ไม่ซูม)';
-        }
+        const hiddenCls = el.outputCanvas.classList.contains('hidden') ? 'hidden ' : '';
+        el.outputCanvas.className = state.wideMode
+          ? hiddenCls + 'mx-auto w-full h-auto max-h-[75vh] object-contain rounded-xl shadow-2xl ring-1 ring-white/10'
+          : hiddenCls + 'mx-auto h-auto max-h-[62vh] w-auto max-w-full rounded-xl shadow-2xl ring-1 ring-white/10';
+        el.wideLabel.textContent = state.wideMode ? 'ขยายเต็มกว้าง' : 'สัดส่วนจริง';
       });
 
       el.btnUploadImg.addEventListener('click', () => el.imageFileInput.click());
@@ -1485,31 +1737,31 @@
         if (el.outputCanvas.width === 0 || el.outputCanvas.classList.contains('hidden')) {
           showToast('กรุณาเปิดกล้องหรืออัปโหลดรูปก่อน', 'warn'); return;
         }
-        const m = parseInt(el.kpiMotoLive.textContent.replace(/\D/g, ''), 10) || 0;
         const h = parseInt(el.kpiHelmetLive.textContent.replace(/\D/g, ''), 10) || 0;
         const n = parseInt(el.kpiNoHelmetLive.textContent.replace(/\D/g, ''), 10) || 0;
-        saveSnapshotRecord(m, h, n);
+        saveSnapshotRecord(h, n);
         showToast('บันทึกภาพลงคลังเรียบร้อย', 'success');
       });
 
       el.engineOnnxBtn.addEventListener('click', () => {
         state.engine = 'onnx';
-        el.engineOnnxBtn.className = 'rounded-xl border border-sky-500/60 bg-sky-500/10 p-3.5 text-left transition';
-        el.engineCocoBtn.className = 'rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 text-left hover:border-slate-700 transition';
+        el.engineBadgeText.textContent = 'ONNX';
+        el.engineOnnxBtn.className = 'nav-btn-active rounded-xl border p-3 text-left text-xs transition';
+        el.engineCocoBtn.className = 'btn-secondary rounded-xl p-3 text-left text-xs transition';
         el.onnxControls.classList.remove('hidden');
-        setModelStatus(state.onnxSession ? ('ONNX: ' + state.onnxModelName) : 'ยังไม่มีไฟล์ best.onnx', state.onnxSession ? 'ready' : 'idle');
+        setModelStatus(state.onnxSession ? ('ONNX: ' + state.onnxModelName) : 'รอไฟล์ best.onnx', state.onnxSession ? 'ready' : 'idle');
       });
+
       el.engineCocoBtn.addEventListener('click', async () => {
         state.engine = 'coco';
-        el.engineCocoBtn.className = 'rounded-xl border border-sky-500/60 bg-sky-500/10 p-3.5 text-left transition';
-        el.engineOnnxBtn.className = 'rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 text-left hover:border-slate-700 transition';
+        el.engineBadgeText.textContent = 'COCO-SSD';
+        el.engineCocoBtn.className = 'nav-btn-active rounded-xl border p-3 text-left text-xs transition';
+        el.engineOnnxBtn.className = 'btn-secondary rounded-xl p-3 text-left text-xs transition';
         el.onnxControls.classList.add('hidden');
         await ensureCocoModel();
       });
 
-      el.onnxFileInput.addEventListener('change', (e) => {
-        if (e.target.files && e.target.files[0]) loadOnnxFromFile(e.target.files[0]);
-      });
+      el.onnxFileInput.addEventListener('change', (e) => { if (e.target.files && e.target.files[0]) loadOnnxFromFile(e.target.files[0]); });
       el.onnxSizeSelect.addEventListener('change', (e) => { state.onnxInputSize = Number(e.target.value) || 640; });
       el.iouSlider.addEventListener('input', (e) => { state.iouThreshold = parseFloat(e.target.value); el.iouVal.textContent = state.iouThreshold.toFixed(2); });
       el.confSlider.addEventListener('input', (e) => { state.confThreshold = parseFloat(e.target.value); el.confVal.textContent = state.confThreshold.toFixed(2); });
@@ -1522,28 +1774,16 @@
         btn.addEventListener('click', () => {
           state.galleryFilter = btn.getAttribute('data-filter');
           document.querySelectorAll('.gallery-filter').forEach((b) => {
-            b.className = b.getAttribute('data-filter') === state.galleryFilter
-              ? 'gallery-filter rounded-xl bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950'
-              : 'gallery-filter rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-700';
+            const active = b.getAttribute('data-filter') === state.galleryFilter;
+            const tone = b.getAttribute('data-filter') === 'violation' ? ' text-rose-400' : b.getAttribute('data-filter') === 'safe' ? ' text-emerald-400' : '';
+            b.className = active ? 'gallery-filter btn-primary rounded-lg px-3 py-1.5 text-xs font-medium' : 'gallery-filter btn-secondary rounded-lg px-3 py-1.5 text-xs font-medium' + tone;
           });
           renderFullGallery();
         });
       });
 
-      document.querySelectorAll('.copy-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const target = document.getElementById(btn.getAttribute('data-copy-target'));
-          if (!target) return;
-          const text = target.textContent || '';
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(() => showToast('คัดลอกโค้ดแล้ว', 'success')).catch(() => fallbackCopy(text));
-          } else fallbackCopy(text);
-        });
-      });
-
-      el.btnClearAllRecords.addEventListener('click', () => {
-        state.records = []; dbClear(); updateTotalsAndViews(); showToast('ล้างภาพและสถิติทั้งหมดแล้ว', 'info');
-      });
+      el.dateFilterSelect.addEventListener('change', (e) => { state.selectedDate = e.target.value; updateTotalsAndViews(); });
+      el.btnClearAllRecords.addEventListener('click', () => { state.records = []; dbClear(); updateTotalsAndViews(); showToast('ล้างข้อมูลทั้งหมดแล้ว', 'info'); });
       el.btnCloseModal.addEventListener('click', closeModal);
       el.imageModal.addEventListener('click', (e) => { if (e.target === el.imageModal) closeModal(); });
       el.btnDownloadModalImg.addEventListener('click', () => {
@@ -1557,11 +1797,14 @@
         state.records = state.records.filter((r) => r.id !== state.modalRecordId);
         dbDelete(state.modalRecordId); closeModal(); updateTotalsAndViews(); showToast('ลบรายการแล้ว', 'info');
       });
-      el.dateFilterSelect.addEventListener('change', (e) => { state.selectedDate = e.target.value; updateTotalsAndViews(); });
       el.btnExportCsv.addEventListener('click', exportCsv);
       el.btnPrintReport.addEventListener('click', () => window.print());
 
       window.addEventListener('load', async () => {
+        try {
+          const savedTheme = localStorage.getItem('motohelmet_theme');
+          if (savedTheme === 'light' || savedTheme === 'dark') applyTheme(savedTheme);
+        } catch (_) {}
         refreshIcons();
         await openDb();
         const saved = await dbLoadAll();
@@ -1572,6 +1815,13 @@
         startWebcam();
       });
       refreshIcons();
+      document.querySelectorAll('.spotlight-card').forEach((card) => {
+        card.addEventListener('pointermove', (e) => {
+          const rect = card.getBoundingClientRect();
+          card.style.setProperty('--mx', (e.clientX - rect.left) + 'px');
+          card.style.setProperty('--my', (e.clientY - rect.top) + 'px');
+        });
+      });
     })();
   </script>
 </body>
