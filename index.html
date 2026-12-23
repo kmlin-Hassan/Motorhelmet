@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MotoHelmet AI — ตรวจจับหมวกกันน็อค บันทึกภาพ และรายงานสถิติ</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.31.1/ort.min.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      font-family: 'Inter', 'Noto Sans Thai', 'Sarabun', system-ui, -apple-system, sans-serif;
+      background-color: #060b14;
+      color: #f1f5f9;
+    }
+    .surface {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(11, 18, 32, 0.92));
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .surface-subtle {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+    }
+    .canvas-stage {
+      background-color: #04070d;
+      background-image:
+        radial-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    input[type="range"] { accent-color: #38bdf8; }
+    .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scroll-thin::-webkit-scrollbar-track { background: #060b14; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+    .nav-item-active {
+      background: linear-gradient(90deg, rgba(14, 165, 233, 0.2), rgba(14, 165, 233, 0.06));
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+    }
+    @keyframes pulse-ring {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+    }
+    .alert-ring { animation: pulse-ring 1.5s infinite; }
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .no-print { display: none !important; }
+      .print-reset { margin-left: 0 !important; padding: 0 !important; }
+      .surface, .surface-subtle { border-color: #cbd5e1 !important; background: #fff !important; color: #000 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Toast -->
+  <div id="toast" class="no-print fixed top-4 right-4 z-[60] hidden max-w-sm rounded-xl border border-slate-700/80 bg-slate-900/95 px-4 py-3 text-sm text-slate-100 shadow-2xl backdrop-blur">
+    <div class="flex items-start gap-2.5">
+      <span id="toastIcon" class="mt-0.5 font-bold text-sky-400">ℹ</span>
+      <p id="toastText" class="leading-snug"></p>
+    </div>
+  </div>
+
+  <!-- Image Viewer Modal -->
+  <div id="imageModal" class="no-print fixed inset-0 z-[55] hidden items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm">
+    <div class="surface w-full max-w-3xl overflow-hidden rounded-2xl shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800/90 px-4 py-3">
+        <div>
+          <h3 id="modalTitle" class="text-sm font-semibold text-white">ภาพที่บันทึก</h3>
+          <p id="modalMeta" class="text-xs text-slate-400"></p>
+        </div>
+        <button id="btnCloseModal" type="button" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <div class="bg-slate-950 p-3">
+        <img id="modalImg" src="" alt="ภาพเหตุการณ์ที่บันทึก" class="mx-auto max-h-[65vh] w-auto max-w-full rounded-xl object-contain">
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/90 px-4 py-3 text-xs">
+        <div id="modalBadges" class="flex flex-wrap items-center gap-2"></div>
+        <div class="flex items-center gap-2">
+          <button id="btnDownloadModalImg" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-sky-400 transition">
+            <i data-lucide="download" class="h-3.5 w-3.5"></i>
+            <span>ดาวน์โหลดรูป</span>
+          </button>
+          <button id="btnDeleteModalEvent" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 font-medium text-rose-300 hover:bg-rose-500/20 transition">
+            <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+            <span>ลบรายการนี้</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebarBackdrop" class="no-print fixed inset-0 z-40 hidden bg-slate-950/70 backdrop-blur-xs lg:hidden"></div>
+
+  <div class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col border-r border-slate-800/80 bg-[#080f1d]/95 backdrop-blur transition-transform duration-200 lg:translate-x-0">
+      <!-- Brand -->
+      <div class="flex items-center justify-between border-b border-slate-800/70 px-5 py-4">
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400/25 to-blue-600/25 ring-1 ring-sky-400/40 shadow-lg shadow-sky-950/50">
+            <i data-lucide="bike" class="h-5 w-5 text-sky-300"></i>
+          </div>
+          <div>
+            <h1 class="text-sm font-bold tracking-tight text-white">MotoHelmet AI</h1>
+            <p class="text-[11px] text-slate-400">ระบบตรวจจับหมวกกันน็อค</p>
+          </div>
+        </div>
+        <button id="btnCloseSidebar" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="scroll-thin flex-1 space-y-1.5 overflow-y-auto px-3 py-4">
+        <p class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">หมวดหมู่เมนู</p>
+
+        <button id="navDetectBtn" type="button" class="nav-btn nav-item-active flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium transition">
+          <i data-lucide="camera" class="h-4 w-4 shrink-0"></i>
+          <span class="flex-1">ตรวจจับสด</span>
+          <span id="sidebarLiveDot" class="hidden h-2 w-2 rounded-full bg-rose-400 animate-pulse"></span>
+        </button>
+
+        <button id="navGalleryBtn" type="button" class="nav-btn flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-slate-100 transition">
+          <i data-lucide="images" class="h-4 w-4 shrink-0"></i>
+          <span class="flex-1">คลังภาพที่บันทึก</span>
+          <span id="navGalleryCount" class="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-sky-300">0</span>
+        </button>
+
+        <button id="navReportBtn" type="button" class="nav-btn flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-slate-100 transition">
+          <i data-lucide="bar-chart-3" class="h-4 w-4 shrink-0"></i>
+          <span class="flex-1">Report &amp; สถิติ</span>
+        </button>
+
+        <div class="pt-4">
+          <p class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">ระบบ</p>
+        </div>
+
+        <button id="navSettingsBtn" type="button" class="nav-btn flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-slate-100 transition">
+          <i data-lucide="sliders-horizontal" class="h-4 w-4 shrink-0"></i>
+          <span class="flex-1">ตั้งค่า</span>
+        </button>
+      </nav>
+
+      <!-- Sidebar Footer Status -->
+      <div class="border-t border-slate-800/70 p-4 space-y-2.5">
+        <div class="surface-subtle rounded-xl p-3">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span>สถานะโมเดล AI</span>
+            <span id="modelStatusDot" class="h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span>
+          </div>
+          <p id="modelStatusText" class="mt-1 truncate text-xs font-semibold text-slate-200">กำลังตรวจสอบโมเดล...</p>
+        </div>
+        <div class="flex items-center justify-between px-1 text-[11px] text-slate-500">
+          <span>เก็บภาพใน IndexedDB</span>
+          <span id="fpsSideLabel" class="font-mono text-emerald-400">FPS: —</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="print-reset flex min-w-0 flex-1 flex-col lg:pl-64">
+      <!-- Top Bar -->
+      <header class="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-800/70 bg-[#060b14]/85 px-4 py-3 backdrop-blur sm:px-6">
+        <div class="flex items-center gap-3">
+          <button id="btnOpenSidebar" type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-800 bg-slate-900 text-slate-300 hover:text-white lg:hidden">
+            <i data-lucide="menu" class="h-5 w-5"></i>
+          </button>
+          <div>
+            <h2 id="pageTitle" class="text-sm font-bold text-white sm:text-base">ตรวจจับสด (Real-Time)</h2>
+            <p id="pageSubtitle" class="text-[11px] text-slate-400">เปิดกล้องแบบไม่ซูม (สัดส่วนจริง) พร้อมบันทึกภาพและนับสถิติอัตโนมัติ</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center gap-1.5 rounded-full border border-slate-800 bg-slate-900/90 px-2.5 py-1 text-xs text-slate-300">
+            <i data-lucide="calendar" class="h-3.5 w-3.5 text-sky-400"></i>
+            <select id="dateFilterSelect" aria-label="เลือกวันที่" class="bg-transparent text-xs font-medium text-slate-100 focus:outline-none">
+              <option value="today" class="bg-slate-900">วันนี้</option>
+              <option value="all" class="bg-slate-900">ทุกวันรวมกัน</option>
+            </select>
+          </div>
+          <div id="liveBadge" class="hidden items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-950/70 px-3 py-1 text-xs font-semibold text-rose-300">
+            <span class="h-2 w-2 rounded-full bg-rose-400 animate-pulse"></span>
+            <span>LIVE</span>
+          </div>
+          <div id="camResBadge" class="hidden rounded-full border border-slate-800 bg-slate-900 px-2.5 py-1 font-mono text-[11px] text-slate-300 sm:inline-flex">
+            — × —
+          </div>
+        </div>
+      </header>
+
+      <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 space-y-5">
+        <!-- Cumulative KPI Row -->
+        <section id="kpiSection" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <span id="kpiMotoTotal" class="hidden">0</span>
+          <span id="kpiMotoLive" class="hidden">0</span>
+
+          <div class="surface rounded-2xl p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-400">ใส่หมวกกันน็อคสะสม</span>
+              <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
+                <i data-lucide="shield-check" class="h-4 w-4"></i>
+              </span>
+            </div>
+            <div class="mt-2.5 flex items-baseline gap-1.5">
+              <span id="kpiHelmetTotal" class="text-2xl font-bold text-emerald-400 sm:text-3xl">0</span>
+              <span class="text-xs text-slate-400">คน</span>
+            </div>
+            <div id="kpiHelmetLive" class="mt-1 text-[11px] text-slate-500">เฟรมล่าสุด: 0 คน</div>
+          </div>
+
+          <div id="kpiNoHelmetCard" class="surface rounded-2xl p-4 transition-all">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-400">ไม่ใส่หมวกสะสม</span>
+              <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/15 text-rose-400">
+                <i data-lucide="shield-alert" class="h-4 w-4"></i>
+              </span>
+            </div>
+            <div class="mt-2.5 flex items-baseline gap-1.5">
+              <span id="kpiNoHelmetTotal" class="text-2xl font-bold text-rose-400 sm:text-3xl">0</span>
+              <span class="text-xs text-slate-400">คน</span>
+            </div>
+            <div id="kpiNoHelmetLive" class="mt-1 text-[11px] text-slate-500">เฟรมล่าสุด: 0 คน</div>
+          </div>
+
+          <div class="surface rounded-2xl p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-400">อัตราการสวมหมวก</span>
+              <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
+                <i data-lucide="percent" class="h-4 w-4"></i>
+              </span>
+            </div>
+            <div id="kpiRate" class="mt-2.5 text-2xl font-bold text-amber-400 sm:text-3xl">—</div>
+            <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div id="kpiRateBar" class="h-full rounded-full bg-amber-400 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 1: LIVE DETECTION -->
+        <div id="viewDetect" class="space-y-5">
+          <!-- Camera Stage Card -->
+          <div class="surface overflow-hidden rounded-2xl shadow-2xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-950/60 px-4 py-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btnStartCam" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition">
+                  <i data-lucide="video" class="h-4 w-4"></i>
+                  <span>เปิดกล้อง</span>
+                </button>
+                <button id="btnStopCam" type="button" class="hidden inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-400 transition">
+                  <i data-lucide="square" class="h-4 w-4"></i>
+                  <span>หยุดกล้อง</span>
+                </button>
+                <button id="btnSwitchCam" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 transition">
+                  <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>
+                  <span>สลับกล้อง</span>
+                </button>
+                <button id="btnUploadImg" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 transition">
+                  <i data-lucide="image-plus" class="h-3.5 w-3.5"></i>
+                  <span>อัปโหลดรูป</span>
+                </button>
+                <input id="imageFileInput" type="file" accept="image/*" class="hidden">
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btnToggleWide" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-300 hover:bg-slate-800 transition" title="สลับมุมมองพอดีกรอบ/เต็มความกว้าง">
+                  <i data-lucide="minimize-2" class="h-3.5 w-3.5"></i>
+                  <span id="wideLabel">สัดส่วนจริง (ไม่ซูม)</span>
+                </button>
+                <button id="btnManualCapture" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-2 text-xs font-semibold text-sky-300 hover:bg-sky-500/25 transition">
+                  <i data-lucide="aperture" class="h-3.5 w-3.5"></i>
+                  <span>บันทึกภาพ</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Un-zoomed natural aspect canvas container -->
+            <div id="dropZone" class="canvas-stage relative flex min-h-[340px] items-center justify-center overflow-hidden p-3 sm:p-5">
+              <video id="webcamVideo" playsinline muted class="hidden"></video>
+              <canvas id="outputCanvas" class="hidden mx-auto h-auto max-h-[62vh] w-auto max-w-full rounded-xl shadow-2xl ring-1 ring-slate-800"></canvas>
+
+              <div id="webcamEmpty" class="flex flex-col items-center justify-center p-8 text-center">
+                <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-400 ring-1 ring-sky-500/30">
+                  <i data-lucide="camera" class="h-8 w-8"></i>
+                </div>
+                <p class="text-base font-semibold text-white">พร้อมเปิดกล้องตรวจจับหมวกกันน็อค</p>
+                <p class="mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
+                  ระบบปรับให้ใช้ความละเอียดและสัดส่วนจริงจากเลนส์กล้องโดยตรง (ไม่บังคับ Crop 16:9) จึงไม่ซูมภาพเกินจริงบนมือถือหรือคอมพิวเตอร์
+                </p>
+                <div class="mt-5 flex flex-wrap justify-center gap-2.5">
+                  <button id="btnStartCamCenter" type="button" class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition">
+                    <i data-lucide="video" class="h-4 w-4"></i>
+                    <span>เปิดกล้องทันที</span>
+                  </button>
+                  <button id="btnUploadCenter" type="button" class="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-5 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-700 transition">
+                    <i data-lucide="upload" class="h-4 w-4"></i>
+                    <span>ทดสอบด้วยรูปภาพ</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="violationBanner" class="pointer-events-none absolute bottom-4 left-1/2 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-rose-500/60 bg-rose-950/90 px-4 py-1.5 text-xs font-semibold text-rose-200 shadow-xl backdrop-blur">
+                <i data-lucide="triangle-alert" class="h-4 w-4 text-rose-400"></i>
+                <span id="violationBannerText">ตรวจพบผู้ไม่ใส่หมวกกันน็อค!</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 bg-slate-950/60 px-4 py-2.5 text-xs text-slate-400">
+              <span id="lastFrameInfo">ยังไม่ได้เริ่มตรวจจับ</span>
+              <span id="inferenceMs" class="font-mono text-[11px] text-slate-500">— ms</span>
+            </div>
+          </div>
+
+          <!-- Recent Saved Captures Strip -->
+          <div class="surface rounded-2xl p-4">
+            <div class="mb-3 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <i data-lucide="image" class="h-4 w-4 text-sky-400"></i>
+                <h3 class="text-sm font-semibold text-white">ภาพที่บันทึกล่าสุด</h3>
+              </div>
+              <button id="btnViewAllGallery" type="button" class="text-xs font-medium text-sky-400 hover:underline">ดูคลังทั้งหมด →</button>
+            </div>
+            <div id="recentThumbsGrid" class="grid grid-cols-2 gap-3 sm:grid-cols-4"></div>
+          </div>
+        </div>
+
+        <!-- VIEW 2: GALLERY -->
+        <div id="viewGallery" class="hidden space-y-4">
+          <div class="surface flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-filter="all" class="gallery-filter rounded-xl bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950">ทั้งหมด</button>
+              <button type="button" data-filter="violation" class="gallery-filter rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-rose-300 hover:bg-slate-700">ไม่ใส่หมวก</button>
+              <button type="button" data-filter="safe" class="gallery-filter rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-slate-700">ใส่หมวกครบ</button>
+            </div>
+            <button id="btnClearAllRecords" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/20 transition">
+              <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+              <span>ล้างภาพและสถิติทั้งหมด</span>
+            </button>
+          </div>
+          <div id="fullGalleryGrid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"></div>
+        </div>
+
+        <!-- VIEW 3: REPORT & ANALYTICS -->
+        <div id="viewReport" class="hidden space-y-5">
+          <div class="no-print surface flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+            <div>
+              <h3 class="text-sm font-semibold text-white">รายงานสรุปผลการตรวจจับหมวกกันน็อค</h3>
+              <p id="reportGeneratedAt" class="text-xs text-slate-400">อัปเดตล่าสุดจากข้อมูลในเครื่อง</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition">
+                <i data-lucide="file-spreadsheet" class="h-4 w-4"></i>
+                <span>ส่งออก CSV</span>
+              </button>
+              <button id="btnPrintReport" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 transition">
+                <i data-lucide="printer" class="h-4 w-4"></i>
+                <span>พิมพ์ / PDF Report</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div class="surface rounded-2xl p-4 lg:col-span-8">
+              <h3 id="timelineChartTitle" class="mb-3 text-sm font-semibold text-white">สถิติรายวัน</h3>
+              <div class="relative h-72">
+                <canvas id="timelineChart"></canvas>
+              </div>
+            </div>
+            <div class="surface rounded-2xl p-4 lg:col-span-4">
+              <h3 class="mb-3 text-sm font-semibold text-white">สัดส่วนการใส่หมวกกันน็อค</h3>
+              <div class="relative h-72">
+                <canvas id="ratioChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="surface overflow-hidden rounded-2xl">
+            <div class="border-b border-slate-800/80 px-4 py-3 flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-white">สรุปสถิติรายวัน</h3>
+              <span class="text-[11px] text-slate-400">กด “ดูวันนี้” เพื่อกรองภาพและรายการของวันนั้น</span>
+            </div>
+            <div class="scroll-thin overflow-x-auto">
+              <table class="w-full min-w-[540px] text-left text-xs">
+                <thead class="bg-slate-950 text-[11px] uppercase tracking-wide text-slate-400">
+                  <tr>
+                    <th class="px-4 py-2.5">วันที่</th>
+                    <th class="px-4 py-2.5">รายการภาพ</th>
+                    <th class="px-4 py-2.5 text-emerald-400">ใส่หมวก (คน)</th>
+                    <th class="px-4 py-2.5 text-rose-400">ไม่ใส่หมวก (คน)</th>
+                    <th class="px-4 py-2.5 text-amber-400">อัตราใส่หมวก</th>
+                    <th class="no-print px-4 py-2.5 text-right">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="dailySummaryBody" class="divide-y divide-slate-800/70 text-slate-300"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="surface overflow-hidden rounded-2xl">
+            <div class="border-b border-slate-800/80 px-4 py-3">
+              <h3 class="text-sm font-semibold text-white">ตารางรายการเหตุการณ์ (คลิกรูปเพื่อเปิดดูขนาดเต็ม)</h3>
+            </div>
+            <div class="scroll-thin overflow-x-auto">
+              <table class="w-full min-w-[640px] text-left text-xs">
+                <thead class="bg-slate-950 text-[11px] uppercase tracking-wide text-slate-400">
+                  <tr>
+                    <th class="px-4 py-2.5">ภาพ</th>
+                    <th class="px-4 py-2.5">วัน-เวลา</th>
+                    <th class="px-4 py-2.5">แหล่งที่มา</th>
+                    <th class="px-4 py-2.5 text-emerald-400">ใส่หมวก (คน)</th>
+                    <th class="px-4 py-2.5 text-rose-400">ไม่ใส่หมวก (คน)</th>
+                    <th class="px-4 py-2.5">สถานะ</th>
+                  </tr>
+                </thead>
+                <tbody id="reportTableBody" class="divide-y divide-slate-800/70 text-slate-300"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 5: SETTINGS -->
+        <div id="viewSettings" class="hidden space-y-5">
+          <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <!-- AI Engine Card -->
+            <div class="surface rounded-2xl p-5 space-y-4">
+              <div class="flex items-center gap-2">
+                <i data-lucide="cpu" class="h-4 w-4 text-sky-400"></i>
+                <h3 class="text-sm font-semibold text-white">เลือกเอนจินโมเดล AI</h3>
+              </div>
+
+              <div class="grid grid-cols-1 gap-2.5">
+                <button id="engineOnnxBtn" type="button" class="rounded-xl border border-sky-500/60 bg-sky-500/10 p-3.5 text-left transition">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-sky-300">โมเดล .onnx ของคุณ (YOLOv8 / YOLOv11)</span>
+                    <span class="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-semibold text-sky-300">แนะนำ</span>
+                  </div>
+                  <p class="mt-1 text-[11px] text-slate-400">โหลด <code>./best.onnx</code> อัตโนมัติบนโฮสต์ หรือเลือกไฟล์จากเครื่องด้านล่าง</p>
+                </button>
+
+                <button id="engineCocoBtn" type="button" class="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 text-left hover:border-slate-700 transition">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-slate-200">โหมดสำรอง (COCO-SSD)</span>
+                    <span class="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">ทดสอบเร็ว</span>
+                  </div>
+                  <p class="mt-1 text-[11px] text-slate-400">ตรวจจับรถจักรยานยนต์ (<code>motorcycle</code>) และคน (<code>person</code>) ชั่วคราวระหว่างรอเทรนโมเดล</p>
+                </button>
+              </div>
+
+              <div id="onnxControls" class="surface-subtle space-y-3 rounded-xl p-3.5">
+                <div>
+                  <label class="mb-1 block text-xs font-medium text-slate-300">อัปโหลดไฟล์โมเดล (.onnx)</label>
+                  <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-700 bg-slate-900 px-3 py-2.5 text-xs text-slate-300 hover:border-sky-500/60 hover:text-sky-300 transition">
+                    <i data-lucide="file-box" class="h-4 w-4"></i>
+                    <span id="onnxFileLabel">เลือกไฟล์ best.onnx</span>
+                    <input id="onnxFileInput" type="file" accept=".onnx" class="hidden">
+                  </label>
+                </div>
+
+                <div>
+                  <label for="onnxClassesInput" class="mb-1 block text-xs text-slate-300">ชื่อ Class ตามลำดับใน data.yaml</label>
+                  <input id="onnxClassesInput" type="text" value="helmet, no_helmet" class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 focus:border-sky-500 focus:outline-none">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="onnxSizeSelect" class="mb-1 block text-xs text-slate-400">ขนาด Input (imgsz)</label>
+                    <select id="onnxSizeSelect" class="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs text-slate-200">
+                      <option value="320">320 × 320 (เร็ว)</option>
+                      <option value="640" selected>640 × 640 (มาตรฐาน)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="iouSlider" class="mb-1 block text-xs text-slate-400">IoU NMS: <span id="iouVal" class="font-mono text-sky-300">0.45</span></label>
+                    <input id="iouSlider" type="range" min="0.20" max="0.80" step="0.05" value="0.45" class="mt-2.5 w-full">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Detection & Camera Settings Card -->
+            <div class="surface rounded-2xl p-5 space-y-4">
+              <div class="flex items-center gap-2">
+                <i data-lucide="settings-2" class="h-4 w-4 text-sky-400"></i>
+                <h3 class="text-sm font-semibold text-white">การตรวจจับและการบันทึกภาพอัตโนมัติ</h3>
+              </div>
+
+              <div>
+                <div class="mb-1 flex items-center justify-between text-xs">
+                  <span class="text-slate-300">ความมั่นใจขั้นต่ำ (Confidence)</span>
+                  <span id="confVal" class="font-mono font-semibold text-sky-400">0.45</span>
+                </div>
+                <input id="confSlider" type="range" min="0.15" max="0.90" step="0.05" value="0.45" class="w-full">
+              </div>
+
+              <div>
+                <div class="mb-1 flex items-center justify-between text-xs">
+                  <span class="text-slate-300">หน่วงเวลาก่อนบันทึกภาพซ้ำ</span>
+                  <span id="cooldownVal" class="font-mono font-semibold text-sky-400">4 วินาที</span>
+                </div>
+                <input id="cooldownSlider" type="range" min="1" max="15" step="1" value="4" class="w-full">
+              </div>
+
+              <div class="space-y-3 pt-2">
+                <label class="surface-subtle flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs text-slate-200">
+                  <span>บันทึกภาพอัตโนมัติเมื่อตรวจจับเจอ</span>
+                  <input id="toggleAutoSave" type="checkbox" checked class="h-4 w-4 rounded accent-sky-500">
+                </label>
+
+                <label class="surface-subtle flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs text-slate-200">
+                  <span>บันทึกเฉพาะกรณีไม่ใส่หมวกกันน็อค</span>
+                  <input id="toggleSaveOnlyViolation" type="checkbox" class="h-4 w-4 rounded accent-sky-500">
+                </label>
+
+                <label class="surface-subtle flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs text-slate-200">
+                  <span>เสียงแจ้งเตือนเมื่อพบผู้ไม่ใส่หมวก</span>
+                  <input id="toggleAudioAlert" type="checkbox" class="h-4 w-4 rounded accent-sky-500">
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- IndexedDB ----------
+      const DB_NAME = 'motohelmet_ai_v2';
+      const STORE_NAME = 'events';
+      let db = null;
+
+      function openDb() {
+        return new Promise((resolve) => {
+          if (!window.indexedDB) { resolve(null); return; }
+          try {
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+              const d = e.target.result;
+              if (!d.objectStoreNames.contains(STORE_NAME)) d.createObjectStore(STORE_NAME, { keyPath: 'id' });
+            };
+            req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+            req.onerror = () => resolve(null);
+          } catch (_) { resolve(null); }
+        });
+      }
+      function dbPut(rec) {
+        if (!db) return;
+        try { db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).put(rec); } catch (_) {}
+      }
+      function dbDelete(id) {
+        if (!db) return;
+        try { db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).delete(id); } catch (_) {}
+      }
+      function dbClear() {
+        if (!db) return;
+        try { db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).clear(); } catch (_) {}
+      }
+      function dbLoadAll() {
+        return new Promise((resolve) => {
+          if (!db) { resolve([]); return; }
+          try {
+            const req = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => resolve([]);
+          } catch (_) { resolve([]); }
+        });
+      }
+
+      // ---------- State ----------
+      const state = {
+        view: 'detect',
+        source: 'webcam',
+        engine: 'onnx',
+        onnxSession: null,
+        onnxModelName: '',
+        onnxInputSize: 640,
+        cocoModel: null,
+        cocoLoading: false,
+        confThreshold: 0.45,
+        iouThreshold: 0.45,
+        cooldownSec: 4,
+        autoSave: true,
+        saveOnlyViolation: false,
+        audioAlert: false,
+        facingMode: 'environment',
+        wideMode: false,
+        stream: null,
+        isWebcamRunning: false,
+        rafId: null,
+        lastSavedAt: 0,
+        lastBeepAt: 0,
+        uploadedImage: null,
+        galleryFilter: 'all',
+        selectedDate: 'today',
+        records: [],
+        modalRecordId: null
+      };
+
+      const el = {
+        toast: document.getElementById('toast'),
+        toastIcon: document.getElementById('toastIcon'),
+        toastText: document.getElementById('toastText'),
+        sidebar: document.getElementById('sidebar'),
+        sidebarBackdrop: document.getElementById('sidebarBackdrop'),
+        btnOpenSidebar: document.getElementById('btnOpenSidebar'),
+        btnCloseSidebar: document.getElementById('btnCloseSidebar'),
+        pageTitle: document.getElementById('pageTitle'),
+        pageSubtitle: document.getElementById('pageSubtitle'),
+        sidebarLiveDot: document.getElementById('sidebarLiveDot'),
+        fpsSideLabel: document.getElementById('fpsSideLabel'),
+        liveBadge: document.getElementById('liveBadge'),
+        camResBadge: document.getElementById('camResBadge'),
+        modelStatusDot: document.getElementById('modelStatusDot'),
+        modelStatusText: document.getElementById('modelStatusText'),
+        navDetectBtn: document.getElementById('navDetectBtn'),
+        navGalleryBtn: document.getElementById('navGalleryBtn'),
+        navGalleryCount: document.getElementById('navGalleryCount'),
+        navReportBtn: document.getElementById('navReportBtn'),
+        navSettingsBtn: document.getElementById('navSettingsBtn'),
+        kpiSection: document.getElementById('kpiSection'),
+        kpiMotoTotal: document.getElementById('kpiMotoTotal'),
+        kpiMotoLive: document.getElementById('kpiMotoLive'),
+        kpiHelmetTotal: document.getElementById('kpiHelmetTotal'),
+        kpiHelmetLive: document.getElementById('kpiHelmetLive'),
+        kpiNoHelmetTotal: document.getElementById('kpiNoHelmetTotal'),
+        kpiNoHelmetLive: document.getElementById('kpiNoHelmetLive'),
+        kpiNoHelmetCard: document.getElementById('kpiNoHelmetCard'),
+        kpiRate: document.getElementById('kpiRate'),
+        kpiRateBar: document.getElementById('kpiRateBar'),
+        viewDetect: document.getElementById('viewDetect'),
+        viewGallery: document.getElementById('viewGallery'),
+        viewReport: document.getElementById('viewReport'),
+        viewSettings: document.getElementById('viewSettings'),
+        btnStartCam: document.getElementById('btnStartCam'),
+        btnStopCam: document.getElementById('btnStopCam'),
+        btnSwitchCam: document.getElementById('btnSwitchCam'),
+        btnUploadImg: document.getElementById('btnUploadImg'),
+        imageFileInput: document.getElementById('imageFileInput'),
+        btnToggleWide: document.getElementById('btnToggleWide'),
+        wideLabel: document.getElementById('wideLabel'),
+        btnManualCapture: document.getElementById('btnManualCapture'),
+        btnStartCamCenter: document.getElementById('btnStartCamCenter'),
+        btnUploadCenter: document.getElementById('btnUploadCenter'),
+        webcamVideo: document.getElementById('webcamVideo'),
+        outputCanvas: document.getElementById('outputCanvas'),
+        webcamEmpty: document.getElementById('webcamEmpty'),
+        violationBanner: document.getElementById('violationBanner'),
+        violationBannerText: document.getElementById('violationBannerText'),
+        lastFrameInfo: document.getElementById('lastFrameInfo'),
+        inferenceMs: document.getElementById('inferenceMs'),
+        recentThumbsGrid: document.getElementById('recentThumbsGrid'),
+        btnViewAllGallery: document.getElementById('btnViewAllGallery'),
+        fullGalleryGrid: document.getElementById('fullGalleryGrid'),
+        btnClearAllRecords: document.getElementById('btnClearAllRecords'),
+        reportGeneratedAt: document.getElementById('reportGeneratedAt'),
+        btnExportCsv: document.getElementById('btnExportCsv'),
+        btnPrintReport: document.getElementById('btnPrintReport'),
+        dateFilterSelect: document.getElementById('dateFilterSelect'),
+        dailySummaryBody: document.getElementById('dailySummaryBody'),
+        timelineChartTitle: document.getElementById('timelineChartTitle'),
+        reportTableBody: document.getElementById('reportTableBody'),
+        engineOnnxBtn: document.getElementById('engineOnnxBtn'),
+        engineCocoBtn: document.getElementById('engineCocoBtn'),
+        onnxControls: document.getElementById('onnxControls'),
+        onnxFileInput: document.getElementById('onnxFileInput'),
+        onnxFileLabel: document.getElementById('onnxFileLabel'),
+        onnxClassesInput: document.getElementById('onnxClassesInput'),
+        onnxSizeSelect: document.getElementById('onnxSizeSelect'),
+        iouSlider: document.getElementById('iouSlider'),
+        iouVal: document.getElementById('iouVal'),
+        confSlider: document.getElementById('confSlider'),
+        confVal: document.getElementById('confVal'),
+        cooldownSlider: document.getElementById('cooldownSlider'),
+        cooldownVal: document.getElementById('cooldownVal'),
+        toggleAutoSave: document.getElementById('toggleAutoSave'),
+        toggleSaveOnlyViolation: document.getElementById('toggleSaveOnlyViolation'),
+        toggleAudioAlert: document.getElementById('toggleAudioAlert'),
+        imageModal: document.getElementById('imageModal'),
+        modalTitle: document.getElementById('modalTitle'),
+        modalMeta: document.getElementById('modalMeta'),
+        modalImg: document.getElementById('modalImg'),
+        modalBadges: document.getElementById('modalBadges'),
+        btnCloseModal: document.getElementById('btnCloseModal'),
+        btnDownloadModalImg: document.getElementById('btnDownloadModalImg'),
+        btnDeleteModalEvent: document.getElementById('btnDeleteModalEvent')
+      };
+
+      const ctx = el.outputCanvas.getContext('2d');
+      const scratch = document.createElement('canvas');
+      const scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
+      let timelineChart = null;
+      let ratioChart = null;
+      let audioCtx = null;
+      let toastTimer = null;
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+      }
+
+      function showToast(msg, type) {
+        const icons = { success: '✓', error: '✕', warn: '⚠', info: 'ℹ' };
+        const colors = { success: 'text-emerald-400', error: 'text-rose-400', warn: 'text-amber-400', info: 'text-sky-400' };
+        el.toastIcon.textContent = icons[type] || 'ℹ';
+        el.toastIcon.className = 'mt-0.5 font-bold ' + (colors[type] || 'text-sky-400');
+        el.toastText.textContent = msg;
+        el.toast.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 3500);
+      }
+
+      function setModelStatus(text, tone) {
+        el.modelStatusText.textContent = text;
+        el.modelStatusDot.className = 'h-2 w-2 rounded-full';
+        if (tone === 'ready') {
+          el.modelStatusDot.classList.add('bg-emerald-400');
+        } else if (tone === 'loading') {
+          el.modelStatusDot.classList.add('bg-amber-400', 'animate-pulse');
+        } else if (tone === 'error') {
+          el.modelStatusDot.classList.add('bg-rose-500');
+        } else {
+          el.modelStatusDot.classList.add('bg-amber-400');
+        }
+      }
+
+      function setSidebarOpen(open) {
+        if (open) {
+          el.sidebar.classList.remove('-translate-x-full');
+          el.sidebarBackdrop.classList.remove('hidden');
+        } else {
+          el.sidebar.classList.add('-translate-x-full');
+          el.sidebarBackdrop.classList.add('hidden');
+        }
+      }
+
+      function playAlertBeep() {
+        if (!state.audioAlert) return;
+        const now = Date.now();
+        if (now - state.lastBeepAt < 2500) return;
+        state.lastBeepAt = now;
+        try {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.frequency.setValueAtTime(860, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.07, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.24);
+        } catch (_) {}
+      }
+
+      // ---------- Class Categorizer ----------
+      function classifyLabel(raw) {
+        const n = (raw || '').toLowerCase().trim();
+        if (n.includes('motor') || n.includes('bike') || n.includes('scooter') || n.includes('cycle') || n === 'moto') {
+          return 'motorcycle';
+        }
+        const isNeg = n.includes('no_') || n.includes('no-') || n.includes('no ') || n.startsWith('no') || n.includes('without') || n.includes('bare') || n.includes('unhelmet');
+        if (isNeg && (n.includes('helmet') || n.includes('hat') || n.includes('head'))) {
+          return 'no_helmet';
+        }
+        if (n.includes('helmet') || n.includes('with_helmet') || n.includes('safe')) {
+          return 'helmet';
+        }
+        if (n === 'head' || n === 'no_helmet') return 'no_helmet';
+        return 'other';
+      }
+
+      // ---------- Model Loaders ----------
+      async function tryAutoLoadBestOnnx() {
+        if (!window.ort || !/^https?:/.test(window.location.protocol)) {
+          setModelStatus('ยังไม่มีไฟล์ best.onnx', 'idle');
+          return false;
+        }
+        try {
+          window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+          const resp = await fetch('./best.onnx', { method: 'HEAD' });
+          if (!resp.ok) {
+            setModelStatus('ยังไม่มีไฟล์ best.onnx', 'idle');
+            return false;
+          }
+          setModelStatus('กำลังโหลด ./best.onnx...', 'loading');
+          state.onnxSession = await window.ort.InferenceSession.create('./best.onnx', { executionProviders: ['wasm'] });
+          state.onnxModelName = 'best.onnx';
+          el.onnxFileLabel.textContent = 'โหลดอัตโนมัติ: best.onnx';
+          setModelStatus('ONNX: best.onnx พร้อม', 'ready');
+          showToast('โหลดโมเดล best.onnx อัตโนมัติสำเร็จ', 'success');
+          return true;
+        } catch (_) {
+          setModelStatus('ยังไม่มีไฟล์ best.onnx', 'idle');
+          return false;
+        }
+      }
+
+      async function loadOnnxFromFile(file) {
+        if (!window.ort) { showToast('ไม่พบไลบรารี ONNX Runtime Web', 'error'); return; }
+        setModelStatus('กำลังโหลด ' + file.name + '...', 'loading');
+        try {
+          window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+          const buf = await file.arrayBuffer();
+          state.onnxSession = await window.ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
+          state.onnxModelName = file.name;
+          state.engine = 'onnx';
+          el.onnxFileLabel.textContent = file.name;
+          setModelStatus('ONNX: ' + file.name, 'ready');
+          showToast('โหลดโมเดล ' + file.name + ' สำเร็จ', 'success');
+          if (state.source === 'upload' && state.uploadedImage) runImageDetection(state.uploadedImage);
+        } catch (err) {
+          state.onnxSession = null;
+          setModelStatus('โหลด .onnx ไม่สำเร็จ', 'error');
+          showToast('อ่านไฟล์ .onnx ไม่ได้: ' + (err.message || 'รูปแบบไม่รองรับ'), 'error');
+        }
+      }
+
+      async function ensureCocoModel() {
+        if (state.cocoModel) return state.cocoModel;
+        if (state.cocoLoading) return null;
+        state.cocoLoading = true;
+        setModelStatus('กำลังโหลด COCO-SSD...', 'loading');
+        try {
+          if (!window.cocoSsd) throw new Error('no cocoSsd');
+          state.cocoModel = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
+          setModelStatus('COCO-SSD (โหมดสำรอง)', 'ready');
+          showToast('เปิดโหมดสำรอง COCO-SSD แล้ว', 'success');
+          return state.cocoModel;
+        } catch (_) {
+          setModelStatus('โหลด COCO-SSD ไม่สำเร็จ', 'error');
+          showToast('โหลดโมเดลสำรองจาก CDN ไม่ได้', 'error');
+          return null;
+        } finally {
+          state.cocoLoading = false;
+        }
+      }
+
+      // ---------- ONNX YOLO Inference ----------
+      function computeIoU(a, b) {
+        const x1 = Math.max(a.x, b.x), y1 = Math.max(a.y, b.y);
+        const x2 = Math.min(a.x + a.w, b.x + b.w), y2 = Math.min(a.y + a.h, b.y + b.h);
+        const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+        const denom = a.w * a.h + b.w * b.h - inter;
+        return denom > 0 ? inter / denom : 0;
+      }
+
+      function applyNMS(boxes, iouThresh) {
+        const sorted = boxes.slice().sort((a, b) => b.score - a.score);
+        const kept = [];
+        while (sorted.length) {
+          const best = sorted.shift();
+          kept.push(best);
+          for (let i = sorted.length - 1; i >= 0; i--) {
+            if (sorted[i].classId === best.classId && computeIoU(best, sorted[i]) > iouThresh) sorted.splice(i, 1);
+          }
+        }
+        return kept;
+      }
+
+      async function detectWithOnnx(sourceEl, srcW, srcH) {
+        if (!state.onnxSession) return [];
+        const size = state.onnxInputSize;
+        scratch.width = size;
+        scratch.height = size;
+        scratchCtx.fillStyle = '#000';
+        scratchCtx.fillRect(0, 0, size, size);
+
+        const scale = Math.min(size / srcW, size / srcH);
+        const nw = Math.round(srcW * scale), nh = Math.round(srcH * scale);
+        const padX = Math.floor((size - nw) / 2), padY = Math.floor((size - nh) / 2);
+        scratchCtx.drawImage(sourceEl, padX, padY, nw, nh);
+
+        const imgData = scratchCtx.getImageData(0, 0, size, size).data;
+        const floatData = new Float32Array(3 * size * size);
+        const area = size * size;
+        for (let i = 0; i < area; i++) {
+          floatData[i] = imgData[i * 4] / 255;
+          floatData[area + i] = imgData[i * 4 + 1] / 255;
+          floatData[area * 2 + i] = imgData[i * 4 + 2] / 255;
+        }
+
+        const tensor = new window.ort.Tensor('float32', floatData, [1, 3, size, size]);
+        const outputs = await state.onnxSession.run({ [state.onnxSession.inputNames[0]]: tensor });
+        const output = outputs[state.onnxSession.outputNames[0]];
+        const dims = output.dims, data = output.data;
+        const classNames = el.onnxClassesInput.value.split(',').map((s) => s.trim()).filter(Boolean);
+        const raw = [];
+
+        if (dims.length === 3) {
+          const d1 = dims[1], d2 = dims[2];
+          const transposed = d1 < d2;
+          const cols = transposed ? d1 : d2;
+          const rows = transposed ? d2 : d1;
+          const nCls = cols - 4;
+          if (nCls >= 1) {
+            for (let i = 0; i < rows; i++) {
+              let bestC = 0, bestS = 0;
+              for (let c = 0; c < nCls; c++) {
+                const v = transposed ? data[(4 + c) * rows + i] : data[i * cols + (4 + c)];
+                if (v > bestS) { bestS = v; bestC = c; }
+              }
+              if (bestS < state.confThreshold) continue;
+              const cx = transposed ? data[i] : data[i * cols];
+              const cy = transposed ? data[rows + i] : data[i * cols + 1];
+              const bw = transposed ? data[2 * rows + i] : data[i * cols + 2];
+              const bh = transposed ? data[3 * rows + i] : data[i * cols + 3];
+              const x = (cx - bw / 2 - padX) / scale;
+              const y = (cy - bh / 2 - padY) / scale;
+              const w = bw / scale, h = bh / scale;
+              const label = classNames[bestC] || ('class_' + bestC);
+              raw.push({
+                x: Math.max(0, x), y: Math.max(0, y),
+                w: Math.max(0, Math.min(srcW - x, w)),
+                h: Math.max(0, Math.min(srcH - y, h)),
+                score: bestS, classId: bestC, label,
+                kind: classifyLabel(label)
+              });
+            }
+          }
+        }
+        return applyNMS(raw, state.iouThreshold);
+      }
+
+      // ---------- Drawing & Capture ----------
+      function drawAndProcess(sourceEl, srcW, srcH, detections, ms, forceSave) {
+        if (el.outputCanvas.width !== srcW || el.outputCanvas.height !== srcH) {
+          el.outputCanvas.width = srcW;
+          el.outputCanvas.height = srcH;
+        }
+        el.camResBadge.textContent = srcW + ' × ' + srcH;
+        ctx.drawImage(sourceEl, 0, 0, srcW, srcH);
+
+        let motoCount = 0, helmetCount = 0, noHelmetCount = 0;
+        const fontSize = Math.max(13, Math.round(srcW / 56));
+        const lw = Math.max(2, Math.round(srcW / 270));
+
+        detections.forEach((d) => {
+          if (state.engine === 'onnx' && d.kind !== 'helmet' && d.kind !== 'no_helmet') return;
+          let stroke = '#94a3b8', textPrefix = d.label;
+          if (d.kind === 'helmet') { helmetCount++; stroke = '#10b981'; textPrefix = 'ใส่หมวก'; }
+          else if (d.kind === 'no_helmet') { noHelmetCount++; stroke = '#ef4444'; textPrefix = 'ไม่ใส่หมวก'; }
+
+          ctx.lineWidth = lw;
+          ctx.strokeStyle = stroke;
+          ctx.strokeRect(d.x, d.y, d.w, d.h);
+
+          const tag = textPrefix + ' ' + Math.round(d.score * 100) + '%';
+          ctx.font = '600 ' + fontSize + 'px Inter, "Noto Sans Thai", system-ui, sans-serif';
+          const tw = ctx.measureText(tag).width;
+          const bh = fontSize + 10;
+          const lx = Math.max(0, Math.min(srcW - tw - 14, d.x));
+          const ly = d.y >= bh + 2 ? d.y - bh - 2 : d.y + 2;
+          ctx.fillStyle = stroke;
+          ctx.fillRect(lx, ly, tw + 14, bh);
+          ctx.fillStyle = '#0f172a';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(tag, lx + 7, ly + bh / 2 + 0.5);
+        });
+
+        el.kpiMotoLive.textContent = 'เฟรมล่าสุด: ' + motoCount + ' คัน';
+        el.kpiHelmetLive.textContent = 'เฟรมล่าสุด: ' + helmetCount + ' คน';
+        el.kpiNoHelmetLive.textContent = 'เฟรมล่าสุด: ' + noHelmetCount + ' คน';
+        el.inferenceMs.textContent = Math.round(ms) + ' ms';
+        el.lastFrameInfo.textContent = 'เฟรมล่าสุด: ใส่หมวก ' + helmetCount + ' คน · ไม่ใส่หมวก ' + noHelmetCount + ' คน';
+
+        if (noHelmetCount > 0) {
+          el.kpiNoHelmetCard.classList.add('alert-ring', 'border-rose-500/60');
+          el.violationBanner.classList.remove('hidden');
+          el.violationBanner.classList.add('flex');
+          el.violationBannerText.textContent = 'ตรวจพบผู้ไม่ใส่หมวกกันน็อค ' + noHelmetCount + ' คน!';
+          playAlertBeep();
+        } else {
+          el.kpiNoHelmetCard.classList.remove('alert-ring', 'border-rose-500/60');
+          el.violationBanner.classList.add('hidden');
+          el.violationBanner.classList.remove('flex');
+        }
+
+        const hasAny = helmetCount > 0 || noHelmetCount > 0;
+        const meetsFilter = state.saveOnlyViolation ? (noHelmetCount > 0) : hasAny;
+        const now = Date.now();
+        if (forceSave || (state.autoSave && meetsFilter && (now - state.lastSavedAt) >= state.cooldownSec * 1000)) {
+          saveSnapshotRecord(motoCount, helmetCount, noHelmetCount);
+          state.lastSavedAt = now;
+        }
+      }
+
+      function getLocalDateKey(d) {
+        const dt = d instanceof Date ? d : new Date(d);
+        if (isNaN(dt.getTime())) return '';
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const day = String(dt.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + day;
+      }
+
+      function formatThaiDateLabel(dateKey) {
+        if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return dateKey || '-';
+        const [y, m, d] = dateKey.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        return dt.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      function getFilteredRecords() {
+        if (state.selectedDate === 'all') return state.records;
+        const target = state.selectedDate === 'today' ? getLocalDateKey(new Date()) : state.selectedDate;
+        return state.records.filter((r) => (r.dateKey || getLocalDateKey(r.timestamp)) === target);
+      }
+
+      function refreshDateOptions() {
+        const todayKey = getLocalDateKey(new Date());
+        const days = Array.from(new Set(state.records.map((r) => r.dateKey || getLocalDateKey(r.timestamp)).filter(Boolean)));
+        days.sort((a, b) => b.localeCompare(a));
+        const prev = state.selectedDate;
+        let opts = '<option value="today" class="bg-slate-900">วันนี้ (' + formatThaiDateLabel(todayKey) + ')</option>';
+        opts += '<option value="all" class="bg-slate-900">ทุกวันรวมกัน (' + days.length + ' วัน)</option>';
+        days.filter((d) => d !== todayKey).forEach((d) => {
+          opts += '<option value="' + d + '" class="bg-slate-900">' + formatThaiDateLabel(d) + '</option>';
+        });
+        el.dateFilterSelect.innerHTML = opts;
+        if (prev === 'today' || prev === 'all' || days.includes(prev)) {
+          el.dateFilterSelect.value = prev;
+        } else {
+          state.selectedDate = 'today';
+          el.dateFilterSelect.value = 'today';
+        }
+      }
+
+      function saveSnapshotRecord(moto, helmet, noHelmet) {
+        if (el.outputCanvas.width === 0) return;
+        const maxW = 720;
+        const s = Math.min(1, maxW / el.outputCanvas.width);
+        scratch.width = Math.round(el.outputCanvas.width * s);
+        scratch.height = Math.round(el.outputCanvas.height * s);
+        scratchCtx.drawImage(el.outputCanvas, 0, 0, scratch.width, scratch.height);
+        const imageData = scratch.toDataURL('image/jpeg', 0.78);
+        const now = new Date();
+        const rec = {
+          id: 'evt_' + now.getTime() + '_' + Math.floor(Math.random() * 1000),
+          dateKey: getLocalDateKey(now),
+          timestamp: now.toISOString(),
+          displayTime: now.toLocaleString('th-TH', { hour12: false }),
+          shortTime: now.toLocaleTimeString('th-TH', { hour12: false }),
+          source: state.source === 'webcam' ? 'กล้องสด' : 'อัปโหลดรูป',
+          moto, helmet, noHelmet,
+          status: noHelmet > 0 ? 'violation' : (helmet > 0 ? 'safe' : 'moto_only'),
+          imageData
+        };
+        state.records.unshift(rec);
+        if (state.records.length > 300) { dbDelete(state.records.pop().id); }
+        dbPut(rec);
+        updateTotalsAndViews();
+      }
+
+      function updateTotalsAndViews() {
+        refreshDateOptions();
+        const filtered = getFilteredRecords();
+        let tm = 0, th = 0, tn = 0;
+        filtered.forEach((r) => { tm += r.moto; th += r.helmet; tn += r.noHelmet; });
+        el.kpiMotoTotal.textContent = String(tm);
+        el.kpiHelmetTotal.textContent = String(th);
+        el.kpiNoHelmetTotal.textContent = String(tn);
+        el.navGalleryCount.textContent = String(filtered.length);
+
+        const pt = th + tn;
+        if (pt > 0) {
+          const rate = Math.round((th / pt) * 100);
+          el.kpiRate.textContent = rate + '%';
+          el.kpiRateBar.style.width = rate + '%';
+          el.kpiRateBar.className = 'h-full rounded-full transition-all duration-300 ' +
+            (rate >= 80 ? 'bg-emerald-400' : rate >= 50 ? 'bg-amber-400' : 'bg-rose-500');
+        } else {
+          el.kpiRate.textContent = '—';
+          el.kpiRateBar.style.width = '0%';
+        }
+        renderRecentThumbs();
+        if (state.view === 'gallery') renderFullGallery();
+        if (state.view === 'report') renderReport();
+      }
+
+      function renderRecentThumbs() {
+        const recent = getFilteredRecords().slice(0, 4);
+        if (recent.length === 0) {
+          el.recentThumbsGrid.innerHTML =
+            '<div class="col-span-full rounded-xl border border-dashed border-slate-800 py-7 text-center text-xs text-slate-500">ยังไม่มีภาพที่บันทึก — เมื่อตรวจจับพบ ระบบจะแคปภาพและเก็บไว้ที่นี่อัตโนมัติ</div>';
+          return;
+        }
+        el.recentThumbsGrid.innerHTML = recent.map((r) => {
+          const badge = r.noHelmet > 0
+            ? '<span class="rounded bg-rose-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">ไม่ใส่ ' + r.noHelmet + '</span>'
+            : '<span class="rounded bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-950">ใส่ ' + r.helmet + '</span>';
+          return '<button type="button" data-open-id="' + r.id + '" class="group surface-subtle overflow-hidden rounded-xl text-left hover:border-sky-500/60 transition">' +
+            '<img src="' + r.imageData + '" alt="snapshot" class="aspect-video w-full object-cover group-hover:scale-105 transition">' +
+            '<div class="p-2 text-[10px]">' +
+              '<div class="flex items-center justify-between"><span class="font-mono text-slate-400">' + r.shortTime + '</span>' + badge + '</div>' +
+            '</div></button>';
+        }).join('');
+        el.recentThumbsGrid.querySelectorAll('[data-open-id]').forEach((b) => b.addEventListener('click', () => openModal(b.getAttribute('data-open-id'))));
+      }
+
+      function renderFullGallery() {
+        const list = getFilteredRecords().filter((r) => {
+          if (state.galleryFilter === 'violation') return r.noHelmet > 0;
+          if (state.galleryFilter === 'safe') return r.noHelmet === 0 && r.helmet > 0;
+          return true;
+        });
+        if (list.length === 0) {
+          el.fullGalleryGrid.innerHTML = '<div class="col-span-full surface rounded-2xl py-14 text-center text-sm text-slate-500">ยังไม่มีภาพตามตัวกรองที่เลือก</div>';
+          return;
+        }
+        el.fullGalleryGrid.innerHTML = list.map((r) => {
+          const st = r.noHelmet > 0
+            ? '<span class="rounded-full border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-300">ไม่ใส่หมวก</span>'
+            : '<span class="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">ปกติ</span>';
+          return '<div class="surface overflow-hidden rounded-2xl transition hover:border-sky-500/50">' +
+            '<button type="button" data-open-id="' + r.id + '" class="block w-full bg-slate-950">' +
+              '<img src="' + r.imageData + '" alt="event" class="aspect-video w-full object-cover hover:opacity-90 transition">' +
+            '</button>' +
+            '<div class="p-3.5 text-xs space-y-2">' +
+              '<div class="flex items-center justify-between gap-2"><span class="font-mono text-slate-400">' + r.displayTime + '</span>' + st + '</div>' +
+              '<div class="flex flex-wrap gap-3 text-[11px]">' +
+                '<span class="text-emerald-300">ใส่หมวก <strong>' + r.helmet + '</strong></span>' +
+                '<span class="text-rose-300">ไม่ใส่ <strong>' + r.noHelmet + '</strong></span>' +
+              '</div></div></div>';
+        }).join('');
+        el.fullGalleryGrid.querySelectorAll('[data-open-id]').forEach((b) => b.addEventListener('click', () => openModal(b.getAttribute('data-open-id'))));
+      }
+
+      function renderReport() {
+        const filtered = getFilteredRecords();
+        const scopeLabel = state.selectedDate === 'all'
+          ? 'ทุกวันรวมกัน'
+          : (state.selectedDate === 'today' ? 'วันนี้ (' + formatThaiDateLabel(getLocalDateKey(new Date())) + ')' : formatThaiDateLabel(state.selectedDate));
+        el.reportGeneratedAt.textContent = 'ช่วงข้อมูล: ' + scopeLabel + ' · ' + filtered.length + ' เหตุการณ์ (อัปเดต ' + new Date().toLocaleTimeString('th-TH', { hour12: false }) + ')';
+
+        // Build daily summary map across ALL saved records
+        const dailyMap = {};
+        state.records.forEach((r) => {
+          const dk = r.dateKey || getLocalDateKey(r.timestamp);
+          if (!dailyMap[dk]) dailyMap[dk] = { dateKey: dk, events: 0, moto: 0, helmet: 0, noHelmet: 0 };
+          dailyMap[dk].events += 1;
+          dailyMap[dk].moto += r.moto;
+          dailyMap[dk].helmet += r.helmet;
+          dailyMap[dk].noHelmet += r.noHelmet;
+        });
+        const dailyList = Object.values(dailyMap).sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+
+        if (dailyList.length === 0) {
+          el.dailySummaryBody.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">ยังไม่มีสถิติรายวัน</td></tr>';
+        } else {
+          el.dailySummaryBody.innerHTML = dailyList.map((d) => {
+            const pt = d.helmet + d.noHelmet;
+            const rate = pt > 0 ? Math.round((d.helmet / pt) * 100) + '%' : '—';
+            return '<tr class="hover:bg-slate-800/40">' +
+              '<td class="px-4 py-2.5 font-medium text-white">' + formatThaiDateLabel(d.dateKey) + '</td>' +
+              '<td class="px-4 py-2.5 text-slate-400">' + d.events + '</td>' +
+              '<td class="px-4 py-2.5 font-semibold text-emerald-400">' + d.helmet + '</td>' +
+              '<td class="px-4 py-2.5 font-semibold text-rose-400">' + d.noHelmet + '</td>' +
+              '<td class="px-4 py-2.5 font-semibold text-amber-400">' + rate + '</td>' +
+              '<td class="no-print px-4 py-2.5 text-right"><button type="button" data-pick-date="' + d.dateKey + '" class="rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-500/20">ดูวันนี้</button></td></tr>';
+          }).join('');
+          el.dailySummaryBody.querySelectorAll('[data-pick-date]').forEach((b) => {
+            b.addEventListener('click', () => {
+              const dk = b.getAttribute('data-pick-date');
+              state.selectedDate = dk === getLocalDateKey(new Date()) ? 'today' : dk;
+              updateTotalsAndViews();
+            });
+          });
+        }
+
+        if (filtered.length === 0) {
+          el.reportTableBody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">ยังไม่มีรายการในวันที่เลือก</td></tr>';
+        } else {
+          el.reportTableBody.innerHTML = filtered.map((r) => {
+            const st = r.noHelmet > 0
+              ? '<span class="rounded-full border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-300">ไม่ใส่หมวก</span>'
+              : '<span class="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">ปกติ</span>';
+            return '<tr class="hover:bg-slate-800/40">' +
+              '<td class="px-4 py-2"><button type="button" data-open-id="' + r.id + '" class="overflow-hidden rounded-md border border-slate-700 hover:border-sky-400"><img src="' + r.imageData + '" alt="thumb" class="h-10 w-16 object-cover"></button></td>' +
+              '<td class="px-4 py-2 font-mono text-[11px]">' + r.displayTime + '</td>' +
+              '<td class="px-4 py-2">' + r.source + '</td>' +
+              '<td class="px-4 py-2 font-semibold text-emerald-400">' + r.helmet + '</td>' +
+              '<td class="px-4 py-2 font-semibold text-rose-400">' + r.noHelmet + '</td>' +
+              '<td class="px-4 py-2">' + st + '</td></tr>';
+          }).join('');
+          el.reportTableBody.querySelectorAll('[data-open-id]').forEach((b) => b.addEventListener('click', () => openModal(b.getAttribute('data-open-id'))));
+        }
+
+        if (!window.Chart) return;
+        const useDailyBars = (state.selectedDate === 'all' && dailyList.length > 0);
+        el.timelineChartTitle.textContent = useDailyBars ? 'สถิติสรุปรายวัน' : 'สถิติตามเหตุการณ์ของวันที่เลือก';
+        const chartSrc = useDailyBars ? dailyList.slice(0, 14).reverse() : filtered.slice(0, 12).reverse();
+        const chartLabels = chartSrc.length ? chartSrc.map((x) => useDailyBars ? formatThaiDateLabel(x.dateKey) : x.shortTime) : ['ยังไม่มีข้อมูล'];
+        const sumH = filtered.reduce((a, r) => a + r.helmet, 0);
+        const sumN = filtered.reduce((a, r) => a + r.noHelmet, 0);
+
+        if (timelineChart) timelineChart.destroy();
+        timelineChart = new window.Chart(document.getElementById('timelineChart'), {
+          type: 'bar',
+          data: {
+            labels: chartLabels,
+            datasets: [
+              { label: 'ใส่หมวก (คน)', data: chartSrc.length ? chartSrc.map((x) => x.helmet) : [0], backgroundColor: '#10b981', borderRadius: 4 },
+              { label: 'ไม่ใส่หมวก (คน)', data: chartSrc.length ? chartSrc.map((x) => x.noHelmet) : [0], backgroundColor: '#ef4444', borderRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+              y: { beginAtZero: true, ticks: { color: '#94a3b8', precision: 0 }, grid: { color: 'rgba(148,163,184,0.08)' } }
+            },
+            plugins: { legend: { labels: { color: '#e2e8f0' } } }
+          }
+        });
+
+        if (ratioChart) ratioChart.destroy();
+        ratioChart = new window.Chart(document.getElementById('ratioChart'), {
+          type: 'doughnut',
+          data: {
+            labels: ['ใส่หมวกกันน็อค', 'ไม่ใส่หมวกกันน็อค'],
+            datasets: [{
+              data: (sumH + sumN) > 0 ? [sumH, sumN] : [1, 0],
+              backgroundColor: (sumH + sumN) > 0 ? ['#10b981', '#ef4444'] : ['#1e293b', '#0f172a'],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: { legend: { position: 'bottom', labels: { color: '#e2e8f0' } } }
+          }
+        });
+      }
+
+      // ---------- Modal ----------
+      function openModal(id) {
+        const rec = state.records.find((r) => r.id === id);
+        if (!rec) return;
+        state.modalRecordId = id;
+        el.modalTitle.textContent = rec.noHelmet > 0 ? '⚠ เหตุการณ์ไม่ใส่หมวกกันน็อค' : 'ภาพเหตุการณ์ที่บันทึก';
+        el.modalMeta.textContent = rec.displayTime + ' · ' + rec.source;
+        el.modalImg.src = rec.imageData;
+        el.modalBadges.innerHTML =
+          '<span class="rounded-full bg-emerald-500/15 px-2.5 py-1 text-emerald-300">ใส่หมวก ' + rec.helmet + ' คน</span>' +
+          '<span class="rounded-full bg-rose-500/15 px-2.5 py-1 text-rose-300">ไม่ใส่ ' + rec.noHelmet + ' คน</span>';
+        el.imageModal.classList.remove('hidden');
+        el.imageModal.classList.add('flex');
+      }
+      function closeModal() {
+        el.imageModal.classList.add('hidden');
+        el.imageModal.classList.remove('flex');
+        state.modalRecordId = null;
+      }
+
+      // ---------- Detection & Un-Zoomed Webcam ----------
+      async function runDetectionOnSource(sourceEl, srcW, srcH, forceSave) {
+        const t0 = performance.now();
+        let dets = [];
+        if (state.engine === 'onnx') {
+          if (state.onnxSession) {
+            dets = await detectWithOnnx(sourceEl, srcW, srcH);
+          } else {
+            if (el.outputCanvas.width !== srcW || el.outputCanvas.height !== srcH) {
+              el.outputCanvas.width = srcW;
+              el.outputCanvas.height = srcH;
+            }
+            el.camResBadge.textContent = srcW + ' × ' + srcH;
+            ctx.drawImage(sourceEl, 0, 0, srcW, srcH);
+            el.lastFrameInfo.textContent = 'เปิดกล้องแล้ว (สัดส่วนจริงไม่ซูม) — อัปโหลด best.onnx หรือกด "ใช้โหมดสำรอง COCO-SSD" เพื่อเริ่มตรวจจับ';
+            return;
+          }
+        } else {
+          const m = await ensureCocoModel();
+          if (!m) {
+            ctx.drawImage(sourceEl, 0, 0, srcW, srcH);
+            return;
+          }
+          const preds = await m.detect(sourceEl);
+          dets = preds
+            .filter((p) => p.class === 'person' && p.score >= state.confThreshold)
+            .map((p) => ({
+              x: p.bbox[0], y: p.bbox[1], w: p.bbox[2], h: p.bbox[3],
+              score: p.score, label: p.class,
+              kind: 'other'
+            }));
+        }
+        drawAndProcess(sourceEl, srcW, srcH, dets, performance.now() - t0, forceSave);
+      }
+
+      async function startWebcam() {
+        stopWebcam();
+        state.source = 'webcam';
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('เบราว์เซอร์ไม่รองรับการเปิดกล้องสด', 'error');
+          return;
+        }
+        try {
+          // IMPORTANT: Do NOT force 16:9 width/height so mobile/webcam uses its native un-cropped field of view (no digital zoom!)
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: state.facingMode },
+            audio: false
+          });
+          state.stream = stream;
+          el.webcamVideo.srcObject = stream;
+          await el.webcamVideo.play();
+          state.isWebcamRunning = true;
+          el.webcamEmpty.classList.add('hidden');
+          el.outputCanvas.classList.remove('hidden');
+          el.btnStartCam.classList.add('hidden');
+          el.btnStopCam.classList.remove('hidden');
+          el.liveBadge.classList.remove('hidden');
+          el.liveBadge.classList.add('inline-flex');
+          el.sidebarLiveDot.classList.remove('hidden');
+
+          let frames = 0, fpsAt = performance.now(), busy = false;
+          const loop = async () => {
+            if (!state.isWebcamRunning) return;
+            if (el.webcamVideo.readyState >= 2 && !busy) {
+              busy = true;
+              try {
+                await runDetectionOnSource(el.webcamVideo, el.webcamVideo.videoWidth, el.webcamVideo.videoHeight, false);
+                frames++;
+                const now = performance.now();
+                if (now - fpsAt >= 1000) {
+                  el.fpsSideLabel.textContent = 'FPS: ' + frames;
+                  frames = 0;
+                  fpsAt = now;
+                }
+              } finally { busy = false; }
+            }
+            if (state.isWebcamRunning) state.rafId = requestAnimationFrame(loop);
+          };
+          state.rafId = requestAnimationFrame(loop);
+        } catch (_) {
+          showToast('เปิดกล้องไม่สำเร็จ กรุณาอนุญาตสิทธิ์กล้องในเบราว์เซอร์', 'error');
+          el.webcamEmpty.classList.remove('hidden');
+          el.outputCanvas.classList.add('hidden');
+        }
+      }
+
+      function stopWebcam() {
+        state.isWebcamRunning = false;
+        if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+        if (state.stream) { state.stream.getTracks().forEach((t) => t.stop()); state.stream = null; }
+        el.webcamVideo.srcObject = null;
+        el.btnStopCam.classList.add('hidden');
+        el.btnStartCam.classList.remove('hidden');
+        el.liveBadge.classList.add('hidden');
+        el.liveBadge.classList.remove('inline-flex');
+        el.sidebarLiveDot.classList.add('hidden');
+        el.fpsSideLabel.textContent = 'FPS: —';
+      }
+
+      async function runImageDetection(img) {
+        el.webcamEmpty.classList.add('hidden');
+        el.outputCanvas.classList.remove('hidden');
+        await runDetectionOnSource(img, img.naturalWidth, img.naturalHeight, true);
+      }
+
+      // ---------- Navigation ----------
+      const VIEW_META = {
+        detect: { title: 'ตรวจจับสด (Real-Time)', sub: 'เปิดกล้องแบบไม่ซูม (สัดส่วนจริงจากเลนส์) พร้อมบันทึกภาพอัตโนมัติ', showKpi: true },
+        gallery: { title: 'คลังภาพที่บันทึก', sub: 'คลิกที่ภาพใดก็ได้เพื่อขยายดูรายละเอียดหรือดาวน์โหลด', showKpi: true },
+        report: { title: 'Report & สถิติ', sub: 'สรุปจำนวนรถจักรยานยนต์ คนใส่หมวก และไม่ใส่หมวก พร้อมส่งออก CSV/PDF', showKpi: true },
+        settings: { title: 'ตั้งค่า', sub: 'เลือกโมเดล AI ปรับค่า Confidence/IoU และตั้งค่าการบันทึกภาพ', showKpi: false }
+      };
+
+      function switchView(v) {
+        state.view = v;
+        const meta = VIEW_META[v];
+        el.pageTitle.textContent = meta.title;
+        el.pageSubtitle.textContent = meta.sub;
+        el.kpiSection.classList.toggle('hidden', !meta.showKpi);
+
+        [
+          { key: 'detect', btn: el.navDetectBtn, pane: el.viewDetect },
+          { key: 'gallery', btn: el.navGalleryBtn, pane: el.viewGallery },
+          { key: 'report', btn: el.navReportBtn, pane: el.viewReport },
+          { key: 'settings', btn: el.navSettingsBtn, pane: el.viewSettings }
+        ].forEach((x) => {
+          const active = x.key === v;
+          x.pane.classList.toggle('hidden', !active);
+          x.btn.className = active
+            ? 'nav-btn nav-item-active flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium transition'
+            : 'nav-btn flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-slate-100 transition';
+        });
+
+        setSidebarOpen(false);
+        if (v === 'gallery') renderFullGallery();
+        if (v === 'report') renderReport();
+        refreshIcons();
+      }
+
+      function exportCsv() {
+        const rowsSrc = getFilteredRecords();
+        if (rowsSrc.length === 0) { showToast('ยังไม่มีข้อมูลในวันที่เลือกสำหรับส่งออก', 'warn'); return; }
+        const header = 'date,timestamp,source,with_helmet,no_helmet,status\n';
+        const rows = rowsSrc.map((r) => [r.dateKey || getLocalDateKey(r.timestamp), '"' + r.displayTime + '"', r.source, r.helmet, r.noHelmet, r.status].join(',')).join('\n');
+        const fname = state.selectedDate === 'all'
+          ? 'motohelmet-report-all-days.csv'
+          : 'motohelmet-report-' + (state.selectedDate === 'today' ? getLocalDateKey(new Date()) : state.selectedDate) + '.csv';
+        const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = fname;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+        showToast('ส่งออก ' + fname + ' สำเร็จ', 'success');
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('คัดลอกโค้ดแล้ว', 'success'); }
+        catch (_) { showToast('คัดลอกไม่สำเร็จ', 'warn'); }
+        ta.remove();
+      }
+
+      // ---------- Events ----------
+      el.btnOpenSidebar.addEventListener('click', () => setSidebarOpen(true));
+      el.btnCloseSidebar.addEventListener('click', () => setSidebarOpen(false));
+      el.sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false));
+
+      el.navDetectBtn.addEventListener('click', () => switchView('detect'));
+      el.navGalleryBtn.addEventListener('click', () => switchView('gallery'));
+      el.navReportBtn.addEventListener('click', () => switchView('report'));
+      el.navSettingsBtn.addEventListener('click', () => switchView('settings'));
+      el.btnViewAllGallery.addEventListener('click', () => switchView('gallery'));
+
+      el.btnStartCam.addEventListener('click', startWebcam);
+      el.btnStartCamCenter.addEventListener('click', startWebcam);
+      el.btnStopCam.addEventListener('click', stopWebcam);
+      el.btnSwitchCam.addEventListener('click', () => {
+        state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+        if (state.isWebcamRunning) startWebcam();
+        else showToast('สลับเป็น' + (state.facingMode === 'environment' ? 'กล้องหลัง' : 'กล้องหน้า'), 'info');
+      });
+
+      el.btnToggleWide.addEventListener('click', () => {
+        state.wideMode = !state.wideMode;
+        if (state.wideMode) {
+          el.outputCanvas.className = el.outputCanvas.classList.contains('hidden')
+            ? 'hidden mx-auto w-full h-auto max-h-[75vh] object-contain rounded-xl shadow-2xl ring-1 ring-slate-800'
+            : 'mx-auto w-full h-auto max-h-[75vh] object-contain rounded-xl shadow-2xl ring-1 ring-slate-800';
+          el.wideLabel.textContent = 'ขยายเต็มกว้าง';
+        } else {
+          el.outputCanvas.className = el.outputCanvas.classList.contains('hidden')
+            ? 'hidden mx-auto h-auto max-h-[62vh] w-auto max-w-full rounded-xl shadow-2xl ring-1 ring-slate-800'
+            : 'mx-auto h-auto max-h-[62vh] w-auto max-w-full rounded-xl shadow-2xl ring-1 ring-slate-800';
+          el.wideLabel.textContent = 'สัดส่วนจริง (ไม่ซูม)';
+        }
+      });
+
+      el.btnUploadImg.addEventListener('click', () => el.imageFileInput.click());
+      el.btnUploadCenter.addEventListener('click', () => el.imageFileInput.click());
+      el.imageFileInput.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f || !f.type.startsWith('image/')) return;
+        stopWebcam();
+        state.source = 'upload';
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => { state.uploadedImage = img; runImageDetection(img); };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(f);
+      });
+
+      el.btnManualCapture.addEventListener('click', () => {
+        if (el.outputCanvas.width === 0 || el.outputCanvas.classList.contains('hidden')) {
+          showToast('กรุณาเปิดกล้องหรืออัปโหลดรูปก่อน', 'warn'); return;
+        }
+        const m = parseInt(el.kpiMotoLive.textContent.replace(/\D/g, ''), 10) || 0;
+        const h = parseInt(el.kpiHelmetLive.textContent.replace(/\D/g, ''), 10) || 0;
+        const n = parseInt(el.kpiNoHelmetLive.textContent.replace(/\D/g, ''), 10) || 0;
+        saveSnapshotRecord(m, h, n);
+        showToast('บันทึกภาพลงคลังเรียบร้อย', 'success');
+      });
+
+      el.engineOnnxBtn.addEventListener('click', () => {
+        state.engine = 'onnx';
+        el.engineOnnxBtn.className = 'rounded-xl border border-sky-500/60 bg-sky-500/10 p-3.5 text-left transition';
+        el.engineCocoBtn.className = 'rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 text-left hover:border-slate-700 transition';
+        el.onnxControls.classList.remove('hidden');
+        setModelStatus(state.onnxSession ? ('ONNX: ' + state.onnxModelName) : 'ยังไม่มีไฟล์ best.onnx', state.onnxSession ? 'ready' : 'idle');
+      });
+      el.engineCocoBtn.addEventListener('click', async () => {
+        state.engine = 'coco';
+        el.engineCocoBtn.className = 'rounded-xl border border-sky-500/60 bg-sky-500/10 p-3.5 text-left transition';
+        el.engineOnnxBtn.className = 'rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 text-left hover:border-slate-700 transition';
+        el.onnxControls.classList.add('hidden');
+        await ensureCocoModel();
+      });
+
+      el.onnxFileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) loadOnnxFromFile(e.target.files[0]);
+      });
+      el.onnxSizeSelect.addEventListener('change', (e) => { state.onnxInputSize = Number(e.target.value) || 640; });
+      el.iouSlider.addEventListener('input', (e) => { state.iouThreshold = parseFloat(e.target.value); el.iouVal.textContent = state.iouThreshold.toFixed(2); });
+      el.confSlider.addEventListener('input', (e) => { state.confThreshold = parseFloat(e.target.value); el.confVal.textContent = state.confThreshold.toFixed(2); });
+      el.cooldownSlider.addEventListener('input', (e) => { state.cooldownSec = Number(e.target.value) || 4; el.cooldownVal.textContent = state.cooldownSec + ' วินาที'; });
+      el.toggleAutoSave.addEventListener('change', (e) => { state.autoSave = e.target.checked; });
+      el.toggleSaveOnlyViolation.addEventListener('change', (e) => { state.saveOnlyViolation = e.target.checked; });
+      el.toggleAudioAlert.addEventListener('change', (e) => { state.audioAlert = e.target.checked; });
+
+      document.querySelectorAll('.gallery-filter').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.galleryFilter = btn.getAttribute('data-filter');
+          document.querySelectorAll('.gallery-filter').forEach((b) => {
+            b.className = b.getAttribute('data-filter') === state.galleryFilter
+              ? 'gallery-filter rounded-xl bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950'
+              : 'gallery-filter rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-700';
+          });
+          renderFullGallery();
+        });
+      });
+
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = document.getElementById(btn.getAttribute('data-copy-target'));
+          if (!target) return;
+          const text = target.textContent || '';
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => showToast('คัดลอกโค้ดแล้ว', 'success')).catch(() => fallbackCopy(text));
+          } else fallbackCopy(text);
+        });
+      });
+
+      el.btnClearAllRecords.addEventListener('click', () => {
+        state.records = []; dbClear(); updateTotalsAndViews(); showToast('ล้างภาพและสถิติทั้งหมดแล้ว', 'info');
+      });
+      el.btnCloseModal.addEventListener('click', closeModal);
+      el.imageModal.addEventListener('click', (e) => { if (e.target === el.imageModal) closeModal(); });
+      el.btnDownloadModalImg.addEventListener('click', () => {
+        const rec = state.records.find((r) => r.id === state.modalRecordId);
+        if (!rec) return;
+        const a = document.createElement('a'); a.href = rec.imageData; a.download = rec.id + '.jpg';
+        document.body.appendChild(a); a.click(); a.remove();
+      });
+      el.btnDeleteModalEvent.addEventListener('click', () => {
+        if (!state.modalRecordId) return;
+        state.records = state.records.filter((r) => r.id !== state.modalRecordId);
+        dbDelete(state.modalRecordId); closeModal(); updateTotalsAndViews(); showToast('ลบรายการแล้ว', 'info');
+      });
+      el.dateFilterSelect.addEventListener('change', (e) => { state.selectedDate = e.target.value; updateTotalsAndViews(); });
+      el.btnExportCsv.addEventListener('click', exportCsv);
+      el.btnPrintReport.addEventListener('click', () => window.print());
+
+      window.addEventListener('load', async () => {
+        refreshIcons();
+        await openDb();
+        const saved = await dbLoadAll();
+        saved.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+        state.records = saved;
+        updateTotalsAndViews();
+        await tryAutoLoadBestOnnx();
+        startWebcam();
+      });
+      refreshIcons();
+    })();
+  </script>
+</body>
+</html>
