@@ -777,9 +777,9 @@
               <div>
                 <div class="mb-1.5 flex items-center justify-between text-xs">
                   <span class="t-sec">ความมั่นใจขั้นต่ำ (Confidence)</span>
-                  <span id="confVal" class="font-mono font-medium t-text">0.45</span>
+                  <span id="confVal" class="font-mono font-medium t-text">0.30</span>
                 </div>
-                <input id="confSlider" type="range" min="0.15" max="0.90" step="0.05" value="0.45" class="w-full">
+                <input id="confSlider" type="range" min="0.15" max="0.90" step="0.05" value="0.30" class="w-full">
               </div>
 
               <div>
@@ -872,7 +872,9 @@
         onnxInputSize: 640,
         cocoModel: null,
         cocoLoading: false,
-        confThreshold: 0.45,
+        confThreshold: 0.30,
+        latestDetections: [],
+        lastFreezeReady: false,
         iouThreshold: 0.45,
         cooldownSec: 4,
         autoSave: true,
@@ -985,6 +987,10 @@
       const ctx = el.outputCanvas.getContext('2d');
       const scratch = document.createElement('canvas');
       const scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
+      const freezeCanvas = document.createElement('canvas');
+      const freezeCtx = freezeCanvas.getContext('2d');
+      const saveCanvas = document.createElement('canvas');
+      const saveCtx = saveCanvas.getContext('2d');
       let timelineChart = null;
       let ratioChart = null;
       let audioCtx = null;
@@ -1176,7 +1182,7 @@
         const size = state.onnxInputSize;
         scratch.width = size;
         scratch.height = size;
-        scratchCtx.fillStyle = '#000';
+        scratchCtx.fillStyle = '#727272';
         scratchCtx.fillRect(0, 0, size, size);
 
         const scale = Math.min(size / srcW, size / srcH);
@@ -1235,44 +1241,64 @@
         return applyNMS(raw, state.iouThreshold);
       }
 
-      // ---------- Drawing & Capture ----------
-      function drawAndProcess(sourceEl, srcW, srcH, detections, ms, forceSave) {
-        if (el.outputCanvas.width !== srcW || el.outputCanvas.height !== srcH) {
-          el.outputCanvas.width = srcW;
-          el.outputCanvas.height = srcH;
-        }
-        el.hudOverlay.classList.remove('hidden');
-        el.hudOverlay.classList.add('flex');
-        el.camResBadge.textContent = srcW + ' × ' + srcH;
-        el.inferenceMs.textContent = Math.round(ms) + ' ms';
-        ctx.drawImage(sourceEl, 0, 0, srcW, srcH);
-
+      // ---------- Drawing & Capture (Synchronized Freeze-Frame) ----------
+      function drawBoxesOnCtx(targetCtx, srcW, srcH, detections, scale) {
         let helmetCount = 0, noHelmetCount = 0;
-        const fontSize = Math.max(13, Math.round(srcW / 56));
-        const lw = Math.max(2, Math.round(srcW / 270));
+        const sc = scale || 1;
+        const drawW = srcW * sc;
+        const fontSize = Math.max(12, Math.round(drawW / 56));
+        const lw = Math.max(2, Math.round(drawW / 270));
 
-        detections.forEach((d) => {
+        (detections || []).forEach((d) => {
           if (state.engine === 'onnx' && d.kind !== 'helmet' && d.kind !== 'no_helmet') return;
           let stroke = '#a1a1aa', textPrefix = d.label;
           if (d.kind === 'helmet') { helmetCount++; stroke = '#10b981'; textPrefix = 'ใส่หมวก'; }
           else if (d.kind === 'no_helmet') { noHelmetCount++; stroke = '#f43f5e'; textPrefix = 'ไม่ใส่หมวก'; }
 
-          ctx.lineWidth = lw;
-          ctx.strokeStyle = stroke;
-          ctx.strokeRect(d.x, d.y, d.w, d.h);
+          const dx = d.x * sc, dy = d.y * sc, dw = d.w * sc, dh = d.h * sc;
+          targetCtx.lineWidth = lw;
+          targetCtx.strokeStyle = stroke;
+          targetCtx.strokeRect(dx, dy, dw, dh);
 
           const tag = textPrefix + ' ' + Math.round(d.score * 100) + '%';
-          ctx.font = '600 ' + fontSize + 'px Inter, "Noto Sans Thai", system-ui, sans-serif';
-          const tw = ctx.measureText(tag).width;
+          targetCtx.font = '600 ' + fontSize + 'px Inter, "Noto Sans Thai", system-ui, sans-serif';
+          const tw = targetCtx.measureText(tag).width;
           const bh = fontSize + 10;
-          const lx = Math.max(0, Math.min(srcW - tw - 14, d.x));
-          const ly = d.y >= bh + 2 ? d.y - bh - 2 : d.y + 2;
-          ctx.fillStyle = stroke;
-          ctx.fillRect(lx, ly, tw + 14, bh);
-          ctx.fillStyle = '#09090b';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(tag, lx + 7, ly + bh / 2 + 0.5);
+          const lx = Math.max(0, Math.min(drawW - tw - 14, dx));
+          const ly = dy >= bh + 2 ? dy - bh - 2 : dy + 2;
+          targetCtx.fillStyle = stroke;
+          targetCtx.fillRect(lx, ly, tw + 14, bh);
+          targetCtx.fillStyle = '#09090b';
+          targetCtx.textBaseline = 'middle';
+          targetCtx.fillText(tag, lx + 7, ly + bh / 2 + 0.5);
         });
+        return { helmetCount, noHelmetCount };
+      }
+
+      function drawAndProcess(frozenSource, srcW, srcH, detections, ms, forceSave) {
+        state.latestDetections = detections || [];
+        el.hudOverlay.classList.remove('hidden');
+        el.hudOverlay.classList.add('flex');
+        el.camResBadge.textContent = srcW + ' × ' + srcH;
+        el.inferenceMs.textContent = Math.round(ms) + ' ms';
+
+        let helmetCount = 0, noHelmetCount = 0;
+        if (state.source !== 'webcam') {
+          if (el.outputCanvas.width !== srcW || el.outputCanvas.height !== srcH) {
+            el.outputCanvas.width = srcW;
+            el.outputCanvas.height = srcH;
+          }
+          ctx.drawImage(frozenSource, 0, 0, srcW, srcH);
+          const c = drawBoxesOnCtx(ctx, srcW, srcH, state.latestDetections, 1);
+          helmetCount = c.helmetCount;
+          noHelmetCount = c.noHelmetCount;
+        } else {
+          state.latestDetections.forEach((d) => {
+            if (state.engine === 'onnx' && d.kind !== 'helmet' && d.kind !== 'no_helmet') return;
+            if (d.kind === 'helmet') helmetCount++;
+            else if (d.kind === 'no_helmet') noHelmetCount++;
+          });
+        }
 
         el.kpiHelmetLive.textContent = 'เฟรมล่าสุด: ' + helmetCount + ' คน';
         el.kpiNoHelmetLive.textContent = 'เฟรมล่าสุด: ' + noHelmetCount + ' คน';
@@ -1294,19 +1320,25 @@
         const meetsFilter = state.saveOnlyViolation ? (noHelmetCount > 0) : hasAny;
         const now = Date.now();
         if (forceSave || (state.autoSave && meetsFilter && (now - state.lastSavedAt) >= state.cooldownSec * 1000)) {
-          saveSnapshotRecord(helmetCount, noHelmetCount);
+          saveSnapshotRecord(helmetCount, noHelmetCount, frozenSource, state.latestDetections);
           state.lastSavedAt = now;
         }
       }
 
-      function saveSnapshotRecord(helmet, noHelmet) {
-        if (el.outputCanvas.width === 0) return;
+      function saveSnapshotRecord(helmet, noHelmet, sourceCanvas, detections) {
+        const srcEl = sourceCanvas || el.outputCanvas;
+        const srcW = srcEl.width || el.outputCanvas.width;
+        const srcH = srcEl.height || el.outputCanvas.height;
+        if (srcW === 0 || srcH === 0) return;
         const maxW = 720;
-        const s = Math.min(1, maxW / el.outputCanvas.width);
-        scratch.width = Math.round(el.outputCanvas.width * s);
-        scratch.height = Math.round(el.outputCanvas.height * s);
-        scratchCtx.drawImage(el.outputCanvas, 0, 0, scratch.width, scratch.height);
-        const imageData = scratch.toDataURL('image/jpeg', 0.78);
+        const s = Math.min(1, maxW / srcW);
+        saveCanvas.width = Math.round(srcW * s);
+        saveCanvas.height = Math.round(srcH * s);
+        saveCtx.drawImage(srcEl, 0, 0, saveCanvas.width, saveCanvas.height);
+        if (sourceCanvas && detections) {
+          drawBoxesOnCtx(saveCtx, srcW, srcH, detections, s);
+        }
+        const imageData = saveCanvas.toDataURL('image/jpeg', 0.78);
         const now = new Date();
         const rec = {
           id: 'evt_' + now.getTime() + '_' + Math.floor(Math.random() * 1000),
@@ -1534,33 +1566,46 @@
 
       // ---------- Detection & Un-Zoomed Webcam ----------
       async function runDetectionOnSource(sourceEl, srcW, srcH, forceSave) {
+        if (!srcW || !srcH) return;
+        if (freezeCanvas.width !== srcW || freezeCanvas.height !== srcH) {
+          freezeCanvas.width = srcW;
+          freezeCanvas.height = srcH;
+        }
+        freezeCtx.drawImage(sourceEl, 0, 0, srcW, srcH);
+        state.lastFreezeReady = true;
+
         const t0 = performance.now();
         let dets = [];
         if (state.engine === 'onnx') {
           if (state.onnxSession) {
-            dets = await detectWithOnnx(sourceEl, srcW, srcH);
+            dets = await detectWithOnnx(freezeCanvas, srcW, srcH);
           } else {
-            if (el.outputCanvas.width !== srcW || el.outputCanvas.height !== srcH) {
-              el.outputCanvas.width = srcW;
-              el.outputCanvas.height = srcH;
-            }
             el.hudOverlay.classList.remove('hidden');
             el.hudOverlay.classList.add('flex');
             el.camResBadge.textContent = srcW + ' × ' + srcH;
             el.inferenceMs.textContent = 'รอโมเดล';
-            ctx.drawImage(sourceEl, 0, 0, srcW, srcH);
+            if (state.source !== 'webcam') {
+              if (el.outputCanvas.width !== srcW || el.outputCanvas.height !== srcH) {
+                el.outputCanvas.width = srcW;
+                el.outputCanvas.height = srcH;
+              }
+              ctx.drawImage(freezeCanvas, 0, 0, srcW, srcH);
+            }
             el.lastFrameInfo.textContent = 'เปิดกล้องแล้ว — อัปโหลดไฟล์ best.onnx ในเมนูตั้งค่าเพื่อเริ่มตรวจจับ';
             return;
           }
         } else {
           const m = await ensureCocoModel();
-          if (!m) { ctx.drawImage(sourceEl, 0, 0, srcW, srcH); return; }
-          const preds = await m.detect(sourceEl);
+          if (!m) {
+            if (state.source !== 'webcam') ctx.drawImage(freezeCanvas, 0, 0, srcW, srcH);
+            return;
+          }
+          const preds = await m.detect(freezeCanvas);
           dets = preds
             .filter((p) => p.class === 'person' && p.score >= state.confThreshold)
             .map((p) => ({ x: p.bbox[0], y: p.bbox[1], w: p.bbox[2], h: p.bbox[3], score: p.score, label: p.class, kind: 'other' }));
         }
-        drawAndProcess(sourceEl, srcW, srcH, dets, performance.now() - t0, forceSave);
+        drawAndProcess(freezeCanvas, srcW, srcH, dets, performance.now() - t0, forceSave);
       }
 
       async function startWebcam() {
@@ -1584,21 +1629,35 @@
           el.liveBadge.classList.add('inline-flex');
           el.sidebarLiveDot.classList.remove('hidden');
 
-          let frames = 0, fpsAt = performance.now(), busy = false;
-          const loop = async () => {
+          let renderFrames = 0, fpsAt = performance.now(), aiBusy = false;
+          state.latestDetections = [];
+          const loop = () => {
             if (!state.isWebcamRunning) return;
-            if (el.webcamVideo.readyState >= 2 && !busy) {
-              busy = true;
-              try {
-                await runDetectionOnSource(el.webcamVideo, el.webcamVideo.videoWidth, el.webcamVideo.videoHeight, false);
-                frames++;
+            if (el.webcamVideo.readyState >= 2) {
+              const vw = el.webcamVideo.videoWidth, vh = el.webcamVideo.videoHeight;
+              if (vw > 0 && vh > 0) {
+                if (el.outputCanvas.width !== vw || el.outputCanvas.height !== vh) {
+                  el.outputCanvas.width = vw;
+                  el.outputCanvas.height = vh;
+                }
+                ctx.drawImage(el.webcamVideo, 0, 0, vw, vh);
+                if (state.latestDetections.length > 0) {
+                  drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1);
+                }
+                renderFrames++;
                 const now = performance.now();
                 if (now - fpsAt >= 1000) {
-                  el.fpsSideLabel.textContent = 'FPS: ' + frames;
-                  frames = 0;
+                  el.fpsSideLabel.textContent = 'FPS: ' + renderFrames;
+                  renderFrames = 0;
                   fpsAt = now;
                 }
-              } finally { busy = false; }
+                if (!aiBusy) {
+                  aiBusy = true;
+                  runDetectionOnSource(el.webcamVideo, vw, vh, false)
+                    .catch(() => {})
+                    .finally(() => { aiBusy = false; });
+                }
+              }
             }
             if (state.isWebcamRunning) state.rafId = requestAnimationFrame(loop);
           };
@@ -1620,6 +1679,8 @@
         el.liveBadge.classList.add('hidden');
         el.liveBadge.classList.remove('inline-flex');
         el.sidebarLiveDot.classList.add('hidden');
+        state.latestDetections = [];
+        state.lastFreezeReady = false;
         el.fpsSideLabel.textContent = 'FPS: —';
       }
 
@@ -1739,7 +1800,11 @@
         }
         const h = parseInt(el.kpiHelmetLive.textContent.replace(/\D/g, ''), 10) || 0;
         const n = parseInt(el.kpiNoHelmetLive.textContent.replace(/\D/g, ''), 10) || 0;
-        saveSnapshotRecord(h, n);
+        if (state.lastFreezeReady && freezeCanvas.width > 0) {
+          saveSnapshotRecord(h, n, freezeCanvas, state.latestDetections);
+        } else {
+          saveSnapshotRecord(h, n);
+        }
         showToast('บันทึกภาพลงคลังเรียบร้อย', 'success');
       });
 
