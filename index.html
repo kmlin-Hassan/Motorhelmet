@@ -830,14 +830,18 @@
                 <p class="mt-0.5 text-xs t-muted">โหลดไฟล์ <code>./best.onnx</code> อัตโนมัติ หรือเลือกไฟล์จากเครื่อง</p>
               </div>
 
-              <div class="grid grid-cols-2 gap-2">
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <button id="engineOnnxBtn" type="button" class="nav-btn-active rounded-xl border p-3 text-left text-xs transition">
                   <div class="font-semibold">YOLOv11 (.onnx)</div>
-                  <div class="mt-0.5 text-[11px] t-muted">โมเดลที่เทรนเอง</div>
+                  <div class="mt-0.5 text-[11px] t-muted">รันในเครื่อง</div>
+                </button>
+                <button id="engineServerBtn" type="button" class="btn-secondary rounded-xl p-3 text-left text-xs transition">
+                  <div class="font-semibold text-emerald-400">Hugging Face</div>
+                  <div class="mt-0.5 text-[11px] t-muted">รันบนเซิร์ฟเวอร์</div>
                 </button>
                 <button id="engineCocoBtn" type="button" class="btn-secondary rounded-xl p-3 text-left text-xs transition">
                   <div class="font-semibold">COCO-SSD</div>
-                  <div class="mt-0.5 text-[11px] t-muted">โหมดทดสอบเร็ว</div>
+                  <div class="mt-0.5 text-[11px] t-muted">โหมดทดสอบ</div>
                 </button>
               </div>
 
@@ -869,6 +873,21 @@
                     <input id="iouSlider" type="range" min="0.20" max="0.80" step="0.05" value="0.45" class="mt-2.5 w-full">
                   </div>
                 </div>
+              </div>
+
+              <div id="serverControls" class="hidden t-subtle space-y-3 rounded-xl p-3.5">
+                <div>
+                  <label for="serverUrlInput" class="mb-1.5 block text-xs font-medium t-sec">ลิงก์ Hugging Face Space API</label>
+                  <input id="serverUrlInput" type="url" placeholder="https://username-spacename.hf.space" class="w-full rounded-lg border t-border bg-transparent px-3 py-2 text-xs t-text placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none">
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <button id="btnTestServer" type="button" class="btn-primary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium">
+                    <i data-lucide="wifi" class="h-3.5 w-3.5"></i>
+                    <span>ทดสอบการเชื่อมต่อ</span>
+                  </button>
+                  <span id="serverPingLabel" class="font-mono text-[11px] t-muted">ยังไม่ได้ทดสอบ</span>
+                </div>
+                <p class="text-[11px] leading-relaxed t-muted">เมื่อเลือกโหมดนี้ เว็บจะส่งภาพที่ย่อแล้วไปยัง <code>/detect</code> บน Hugging Face Space เพื่อช่วยประมวลผลแทนเครื่องมือถือ</p>
               </div>
             </div>
 
@@ -972,6 +991,7 @@
         view: 'detect',
         source: 'webcam',
         engine: 'onnx',
+        serverUrl: '',
         onnxSession: null,
         onnxModelName: '',
         onnxInputSize: 640,
@@ -1103,8 +1123,13 @@
         dailySummaryBody: document.getElementById('dailySummaryBody'),
         reportTableBody: document.getElementById('reportTableBody'),
         engineOnnxBtn: document.getElementById('engineOnnxBtn'),
+        engineServerBtn: document.getElementById('engineServerBtn'),
         engineCocoBtn: document.getElementById('engineCocoBtn'),
         onnxControls: document.getElementById('onnxControls'),
+        serverControls: document.getElementById('serverControls'),
+        serverUrlInput: document.getElementById('serverUrlInput'),
+        btnTestServer: document.getElementById('btnTestServer'),
+        serverPingLabel: document.getElementById('serverPingLabel'),
         onnxFileInput: document.getElementById('onnxFileInput'),
         onnxFileLabel: document.getElementById('onnxFileLabel'),
         onnxClassesInput: document.getElementById('onnxClassesInput'),
@@ -1439,6 +1464,43 @@
         return applyNMS(raw, state.iouThreshold);
       }
 
+      async function detectWithServerApi(frozenCanvas, srcW, srcH) {
+        const baseUrl = (state.serverUrl || el.serverUrlInput.value || '').trim().replace(/\/+$/, '');
+        if (!baseUrl || !/^https?:\/\//i.test(baseUrl)) {
+          el.lastFrameInfo.textContent = 'กรุณาใส่ลิงก์ Hugging Face Space ในเมนูตั้งค่า';
+          return [];
+        }
+        const maxSendW = 640;
+        const sc = Math.min(1, maxSendW / srcW);
+        const sendW = Math.max(1, Math.round(srcW * sc));
+        const sendH = Math.max(1, Math.round(srcH * sc));
+        scratch.width = sendW;
+        scratch.height = sendH;
+        scratchCtx.drawImage(frozenCanvas, 0, 0, sendW, sendH);
+
+        const blob = await new Promise((resolve) => scratch.toBlob(resolve, 'image/jpeg', 0.80));
+        if (!blob) return [];
+        const fd = new FormData();
+        fd.append('file', blob, 'frame.jpg');
+        const clsParam = encodeURIComponent(el.onnxClassesInput.value || 'helmet,no_helmet');
+        const url = baseUrl + '/detect?conf=' + state.confThreshold.toFixed(2) + '&iou=' + state.iouThreshold.toFixed(2) + '&classes=' + clsParam;
+
+        const resp = await fetch(url, { method: 'POST', body: fd });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const json = await resp.json();
+        const invSc = 1 / sc;
+        return (json.detections || []).map((d) => ({
+          x: d.x * invSc,
+          y: d.y * invSc,
+          w: d.w * invSc,
+          h: d.h * invSc,
+          score: d.score,
+          classId: d.classId,
+          label: d.label,
+          kind: d.kind || classifyLabel(d.label)
+        }));
+      }
+
       // ---------- Drawing & Capture (Synchronized Freeze-Frame) ----------
       function drawBoxesOnCtx(targetCtx, srcW, srcH, detections, scale) {
         let helmetCount = 0, noHelmetCount = 0;
@@ -1448,7 +1510,7 @@
         const lw = Math.max(2, Math.round(drawW / 270));
 
         (detections || []).forEach((d) => {
-          if (state.engine === 'onnx' && d.kind !== 'helmet' && d.kind !== 'no_helmet') return;
+          if ((state.engine === 'onnx' || state.engine === 'server') && d.kind !== 'helmet' && d.kind !== 'no_helmet') return;
           let stroke = '#a1a1aa', textPrefix = d.label;
           if (d.kind === 'helmet') { helmetCount++; stroke = '#10b981'; textPrefix = 'ใส่หมวก'; }
           else if (d.kind === 'no_helmet') { noHelmetCount++; stroke = '#f43f5e'; textPrefix = 'ไม่ใส่หมวก'; }
@@ -1492,7 +1554,7 @@
           noHelmetCount = c.noHelmetCount;
         } else {
           state.latestDetections.forEach((d) => {
-            if (state.engine === 'onnx' && d.kind !== 'helmet' && d.kind !== 'no_helmet') return;
+            if ((state.engine === 'onnx' || state.engine === 'server') && d.kind !== 'helmet' && d.kind !== 'no_helmet') return;
             if (d.kind === 'helmet') helmetCount++;
             else if (d.kind === 'no_helmet') noHelmetCount++;
           });
@@ -1808,6 +1870,14 @@
               ctx.drawImage(freezeCanvas, 0, 0, srcW, srcH);
             }
             el.lastFrameInfo.textContent = 'เปิดกล้องแล้ว — อัปโหลดไฟล์ best.onnx ในเมนูตั้งค่าเพื่อเริ่มตรวจจับ';
+            return;
+          }
+        } else if (state.engine === 'server') {
+          try {
+            dets = await detectWithServerApi(freezeCanvas, srcW, srcH);
+          } catch (_) {
+            el.inferenceMs.textContent = 'Server error';
+            el.lastFrameInfo.textContent = 'เชื่อมต่อ Hugging Face Space ไม่สำเร็จ — ตรวจสอบลิงก์ในเมนูตั้งค่า';
             return;
           }
         } else {
@@ -2424,22 +2494,76 @@
         showToast('บันทึกภาพลงคลังเรียบร้อย', 'success');
       });
 
+      function applyEngineSelection(eng) {
+        state.engine = eng;
+        const activeCls = 'nav-btn-active rounded-xl border p-3 text-left text-xs transition';
+        const idleCls = 'btn-secondary rounded-xl p-3 text-left text-xs transition';
+        el.engineOnnxBtn.className = eng === 'onnx' ? activeCls : idleCls;
+        el.engineServerBtn.className = eng === 'server' ? activeCls : idleCls;
+        el.engineCocoBtn.className = eng === 'coco' ? activeCls : idleCls;
+        el.onnxControls.classList.toggle('hidden', eng !== 'onnx');
+        el.serverControls.classList.toggle('hidden', eng !== 'server');
+      }
+
       el.engineOnnxBtn.addEventListener('click', () => {
-        state.engine = 'onnx';
-        el.engineBadgeText.textContent = 'ONNX';
-        el.engineOnnxBtn.className = 'nav-btn-active rounded-xl border p-3 text-left text-xs transition';
-        el.engineCocoBtn.className = 'btn-secondary rounded-xl p-3 text-left text-xs transition';
-        el.onnxControls.classList.remove('hidden');
-        setModelStatus(state.onnxSession ? ('ONNX: ' + state.onnxModelName) : 'รอไฟล์ best.onnx', state.onnxSession ? 'ready' : 'idle');
+        applyEngineSelection('onnx');
+        el.engineBadgeText.textContent = state.onnxBackend ? ('ONNX · ' + state.onnxBackend) : 'ONNX';
+        setModelStatus(state.onnxSession ? (state.onnxModelName + (state.onnxBackend ? ' (' + state.onnxBackend + ')' : '')) : 'รอไฟล์ best.onnx', state.onnxSession ? 'ready' : 'idle');
+      });
+
+      el.engineServerBtn.addEventListener('click', () => {
+        applyEngineSelection('server');
+        el.engineBadgeText.textContent = 'Server · HF';
+        const hasUrl = !!(state.serverUrl || el.serverUrlInput.value.trim());
+        setModelStatus(hasUrl ? 'HF Server พร้อมใช้' : 'รอลิงก์ HF Space', hasUrl ? 'ready' : 'idle');
       });
 
       el.engineCocoBtn.addEventListener('click', async () => {
-        state.engine = 'coco';
+        applyEngineSelection('coco');
         el.engineBadgeText.textContent = 'COCO-SSD';
-        el.engineCocoBtn.className = 'nav-btn-active rounded-xl border p-3 text-left text-xs transition';
-        el.engineOnnxBtn.className = 'btn-secondary rounded-xl p-3 text-left text-xs transition';
-        el.onnxControls.classList.add('hidden');
         await ensureCocoModel();
+      });
+
+      try {
+        const savedUrl = localStorage.getItem('motohelmet_server_url') || '';
+        if (savedUrl) { state.serverUrl = savedUrl; el.serverUrlInput.value = savedUrl; }
+      } catch (_) {}
+
+      el.serverUrlInput.addEventListener('input', (e) => {
+        state.serverUrl = e.target.value.trim();
+        try { localStorage.setItem('motohelmet_server_url', state.serverUrl); } catch (_) {}
+        if (state.engine === 'server') {
+          setModelStatus(state.serverUrl ? 'HF Server พร้อมใช้' : 'รอลิงก์ HF Space', state.serverUrl ? 'ready' : 'idle');
+        }
+      });
+
+      el.btnTestServer.addEventListener('click', async () => {
+        const baseUrl = (el.serverUrlInput.value || '').trim().replace(/\/+$/, '');
+        if (!baseUrl || !/^https?:\/\//i.test(baseUrl)) {
+          showToast('กรุณากรอกลิงก์ https:// ของ Hugging Face Space ก่อน', 'warn');
+          return;
+        }
+        el.serverPingLabel.textContent = 'กำลังทดสอบ...';
+        const t0 = performance.now();
+        try {
+          const r = await fetch(baseUrl + '/health');
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const data = await r.json();
+          const ping = Math.round(performance.now() - t0);
+          if (data.model_loaded) {
+            el.serverPingLabel.textContent = 'พร้อมใช้งาน · ' + ping + ' ms';
+            setModelStatus('HF Server พร้อมใช้', 'ready');
+            showToast('เชื่อมต่อ Hugging Face Space สำเร็จ (' + ping + ' ms)', 'success');
+          } else {
+            el.serverPingLabel.textContent = 'ยังไม่พบ best.onnx บน Space';
+            setModelStatus('HF ยังไม่มี best.onnx', 'error');
+            showToast('เชื่อมต่อได้ แต่ยังไม่มีไฟล์ best.onnx ใน Space', 'warn');
+          }
+        } catch (_) {
+          el.serverPingLabel.textContent = 'เชื่อมต่อไม่ได้';
+          setModelStatus('HF เชื่อมต่อไม่ได้', 'error');
+          showToast('เชื่อมต่อไม่ได้ (Space อาจกำลังตื่นหรือลิงก์ผิด)', 'error');
+        }
       });
 
       el.onnxFileInput.addEventListener('change', (e) => { if (e.target.files && e.target.files[0]) loadOnnxFromFile(e.target.files[0]); });
