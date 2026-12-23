@@ -11,6 +11,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js"></script>
   <style>
     /* Shadcn / Linear inspired neutral zinc design tokens */
     :root, [data-theme="dark"] {
@@ -115,9 +116,21 @@
 
     .stage-bg {
       background-color: var(--bg-stage);
-      background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+      background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
       background-size: 20px 20px;
     }
+    .cctv-corner {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-color: rgba(161, 161, 170, 0.35);
+      pointer-events: none;
+      z-index: 5;
+    }
+    .cctv-tl { top: 10px; left: 10px; border-top: 2px solid; border-left: 2px solid; border-top-left-radius: 3px; }
+    .cctv-tr { top: 10px; right: 10px; border-top: 2px solid; border-right: 2px solid; border-top-right-radius: 3px; }
+    .cctv-bl { bottom: 10px; left: 10px; border-bottom: 2px solid; border-left: 2px solid; border-bottom-left-radius: 3px; }
+    .cctv-br { bottom: 10px; right: 10px; border-bottom: 2px solid; border-right: 2px solid; border-bottom-right-radius: 3px; }
 
     .tabular-nums { font-variant-numeric: tabular-nums; }
     input[type="range"] { accent-color: #10b981; }
@@ -481,7 +494,7 @@
         </div>
       </header>
 
-      <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-5 sm:px-6 space-y-5">
+      <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6 space-y-4">
         <!-- Unified Metric Strip (Fathom / Plausible inspired single-bar layout) -->
         <section id="kpiSection" class="t-card spotlight-card overflow-hidden rounded-2xl">
           <div class="grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0 t-border">
@@ -530,93 +543,185 @@
           </div>
         </section>
 
-        <!-- VIEW 1: LIVE DETECTION -->
-        <div id="viewDetect" class="space-y-5">
-          <!-- Camera Viewport Card (UniFi Protect / Frigate minimalist monitor style) -->
-          <div class="t-card spotlight-card overflow-hidden rounded-2xl">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b t-border px-4 py-2.5">
+        <!-- VIEW 1: LIVE CCTV COMMAND CENTER (Verkada / UniFi Protect / Milestone inspired) -->
+        <div id="viewDetect" class="grid grid-cols-1 gap-4 xl:grid-cols-12">
+          <!-- Left Main Monitor (8 cols on xl) -->
+          <div class="t-card spotlight-card flex flex-col overflow-hidden rounded-2xl xl:col-span-8">
+            <!-- CCTV Source Control Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b t-border px-3.5 py-2.5">
               <div class="flex flex-wrap items-center gap-1.5">
                 <button id="btnStartCam" type="button" class="btn-primary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium">
-                  <i data-lucide="play" class="h-3.5 w-3.5"></i>
-                  <span>เปิดกล้อง</span>
+                  <i data-lucide="video" class="h-3.5 w-3.5"></i>
+                  <span>กล้องเครื่อง</span>
                 </button>
                 <button id="btnStopCam" type="button" class="hidden inline-flex items-center gap-1.5 rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-400 transition">
                   <i data-lucide="square" class="h-3.5 w-3.5"></i>
-                  <span>หยุด</span>
+                  <span>หยุดสตรีม</span>
                 </button>
-                <button id="btnSwitchCam" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+                <button id="btnSwitchCam" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium" title="สลับกล้องหน้า/หลัง">
                   <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>
-                  <span>สลับกล้อง</span>
+                  <span class="hidden sm:inline">สลับกล้อง</span>
+                </button>
+                <button id="btnToggleHls" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+                  <i data-lucide="radio" class="h-3.5 w-3.5 text-emerald-400"></i>
+                  <span>สตรีม .m3u8</span>
+                </button>
+                <button id="btnCaptureScreen" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+                  <i data-lucide="monitor-play" class="h-3.5 w-3.5 text-cyan-400"></i>
+                  <span>จับแท็บ/จอสด</span>
+                </button>
+                <button id="btnUploadVideo" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+                  <i data-lucide="film" class="h-3.5 w-3.5"></i>
+                  <span>คลิป</span>
                 </button>
                 <button id="btnUploadImg" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium">
                   <i data-lucide="image-plus" class="h-3.5 w-3.5"></i>
-                  <span>อัปโหลดรูป</span>
+                  <span>รูป</span>
                 </button>
                 <input id="imageFileInput" type="file" accept="image/*" class="hidden">
+                <input id="videoFileInput" type="file" accept="video/*" class="hidden">
               </div>
 
               <div class="flex flex-wrap items-center gap-1.5">
                 <button id="btnToggleWide" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs">
                   <i data-lucide="minimize-2" class="h-3.5 w-3.5"></i>
-                  <span id="wideLabel">สัดส่วนจริง</span>
+                  <span id="wideLabel" class="hidden sm:inline">สัดส่วนจริง</span>
                 </button>
-                <button id="btnManualCapture" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+                <button id="btnManualCapture" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium" title="บันทึกภาพทันที">
                   <i data-lucide="aperture" class="h-3.5 w-3.5 text-emerald-400"></i>
-                  <span>บันทึกภาพ</span>
+                  <span class="hidden sm:inline">บันทึกภาพ</span>
+                </button>
+                <button id="btnFullscreen" type="button" class="btn-secondary inline-flex items-center justify-center rounded-lg p-1.5 text-xs" title="ขยายเต็มจอ">
+                  <i data-lucide="maximize" class="h-3.5 w-3.5"></i>
                 </button>
               </div>
             </div>
 
-            <!-- Stage -->
-            <div id="dropZone" class="stage-bg relative flex min-h-[340px] items-center justify-center overflow-hidden p-3 sm:p-5">
-              <video id="webcamVideo" playsinline muted class="hidden"></video>
-              <canvas id="outputCanvas" class="hidden mx-auto h-auto max-h-[62vh] w-auto max-w-full rounded-xl shadow-2xl ring-1 ring-white/10"></canvas>
+            <!-- Inline HLS (.m3u8) Live CCTV Connect Bar -->
+            <div id="hlsConnectBar" class="hidden flex-wrap items-center gap-2 border-b t-border bg-emerald-500/5 px-3.5 py-2.5 text-xs">
+              <div class="flex min-w-[200px] flex-1 items-center gap-2 rounded-lg border t-border bg-black/30 px-2.5 py-1.5">
+                <i data-lucide="link-2" class="h-3.5 w-3.5 shrink-0 text-emerald-400"></i>
+                <input id="hlsUrlInput" type="url" placeholder="วางลิงก์ CCTV สด เช่น https://.../live/stream.m3u8" class="w-full bg-transparent text-xs t-text placeholder:text-zinc-500 focus:outline-none">
+              </div>
+              <button id="btnConnectHls" type="button" class="btn-primary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium">
+                <i data-lucide="radio" class="h-3.5 w-3.5"></i>
+                <span>เชื่อมต่อสตรีม</span>
+              </button>
+              <button id="btnCloseHlsBar" type="button" class="btn-secondary rounded-lg p-1.5" title="ปิดแถบลิงก์">
+                <i data-lucide="x" class="h-3.5 w-3.5"></i>
+              </button>
+            </div>
 
-              <!-- Floating HUD pill (resolution + ms) -->
-              <div id="hudOverlay" class="pointer-events-none absolute top-3 right-3 hidden items-center gap-2 rounded-lg bg-black/65 px-2.5 py-1 font-mono text-[11px] text-zinc-200 ring-1 ring-white/10 backdrop-blur-md">
+            <!-- CCTV Monitor Stage -->
+            <div id="dropZone" class="stage-bg relative flex min-h-[380px] flex-1 items-center justify-center overflow-hidden p-3 sm:p-4">
+              <div class="cctv-corner cctv-tl"></div>
+              <div class="cctv-corner cctv-tr"></div>
+              <div class="cctv-corner cctv-bl"></div>
+              <div class="cctv-corner cctv-br"></div>
+
+              <video id="webcamVideo" playsinline muted class="hidden"></video>
+              <video id="uploadedVideo" playsinline muted class="hidden"></video>
+              <video id="hlsVideo" playsinline muted crossorigin="anonymous" class="hidden"></video>
+              <canvas id="outputCanvas" class="hidden mx-auto h-auto max-h-[64vh] w-auto max-w-full rounded-lg shadow-2xl ring-1 ring-white/10"></canvas>
+
+              <!-- CCTV Top-Left OSD (Channel + Live Clock) -->
+              <div id="osdTopLeft" class="pointer-events-none absolute top-3.5 left-3.5 z-10 flex items-center gap-2 rounded-md bg-black/70 px-2.5 py-1 font-mono text-[11px] text-zinc-200 ring-1 ring-white/10 backdrop-blur-md">
+                <span id="osdDot" class="h-2 w-2 rounded-full bg-zinc-500"></span>
+                <span id="osdChannelLabel" class="font-semibold tracking-wide">CAM-01 · STANDBY</span>
+                <span class="text-zinc-500">|</span>
+                <span id="osdClock" class="tabular-nums text-zinc-300">--:--:--</span>
+              </div>
+
+              <!-- CCTV Top-Right Telemetry HUD -->
+              <div id="hudOverlay" class="pointer-events-none absolute top-3.5 right-3.5 z-10 hidden items-center gap-2 rounded-md bg-black/70 px-2.5 py-1 font-mono text-[11px] text-zinc-200 ring-1 ring-white/10 backdrop-blur-md">
                 <span id="camResBadge">— × —</span>
                 <span class="text-zinc-500">·</span>
                 <span id="inferenceMs">— ms</span>
               </div>
 
-              <div id="webcamEmpty" class="flex flex-col items-center justify-center p-8 text-center">
-                <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-900 text-zinc-300 ring-1 ring-zinc-800">
-                  <i data-lucide="camera" class="h-6 w-6"></i>
+              <!-- Standby / Quick-Launch Overlay -->
+              <div id="webcamEmpty" class="z-10 flex flex-col items-center justify-center p-6 text-center">
+                <div class="mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-900/90 text-emerald-400 ring-1 ring-zinc-800 shadow-lg">
+                  <i data-lucide="cctv" class="h-7 w-7"></i>
                 </div>
-                <p class="text-sm font-semibold text-zinc-100">พร้อมเปิดกล้องตรวจจับหมวกนิรภัย</p>
-                <p class="mt-1 max-w-sm text-xs text-zinc-400">แสดงภาพสัดส่วนจริงจากเลนส์โดยไม่ซูม และบันทึกภาพเหตุการณ์ลงคลังอัตโนมัติ</p>
+                <p class="text-sm font-semibold text-zinc-100">ศูนย์เฝ้าระวัง CCTV · ช่อง CAM-01</p>
+                <p class="mt-1 max-w-md text-xs text-zinc-400">เลือกแหล่งสัญญาณภาพสดจากกล้องเครื่อง ลิงก์สตรีม .m3u8 จับแท็บ/หน้าจอ CCTV หรืออัปโหลดคลิปถนนจริง</p>
                 <div class="mt-5 flex flex-wrap justify-center gap-2">
-                  <button id="btnStartCamCenter" type="button" class="inline-flex items-center gap-2 rounded-lg bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 transition">
-                    <i data-lucide="video" class="h-4 w-4"></i>
-                    <span>เปิดกล้องทันที</span>
+                  <button id="btnStartCamCenter" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3.5 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 transition">
+                    <i data-lucide="video" class="h-3.5 w-3.5"></i>
+                    <span>เปิดกล้องเครื่อง</span>
                   </button>
-                  <button id="btnUploadCenter" type="button" class="inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition">
-                    <i data-lucide="upload" class="h-4 w-4"></i>
-                    <span>ทดสอบด้วยรูปภาพ</span>
+                  <button id="btnHlsCenter" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-3.5 py-2 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 transition">
+                    <i data-lucide="radio" class="h-3.5 w-3.5"></i>
+                    <span>ต่อสตรีม .m3u8</span>
+                  </button>
+                  <button id="btnScreenCenter" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/12 px-3.5 py-2 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20 transition">
+                    <i data-lucide="monitor-play" class="h-3.5 w-3.5"></i>
+                    <span>จับแท็บ/จอสด</span>
+                  </button>
+                  <button id="btnUploadVideoCenter" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition">
+                    <i data-lucide="film" class="h-3.5 w-3.5"></i>
+                    <span>คลิป CCTV</span>
+                  </button>
+                  <button id="btnUploadCenter" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition">
+                    <i data-lucide="upload" class="h-3.5 w-3.5"></i>
+                    <span>รูปภาพ</span>
                   </button>
                 </div>
               </div>
 
-              <div id="violationBanner" class="pointer-events-none absolute bottom-4 left-1/2 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-rose-500/40 bg-rose-950/90 px-4 py-1.5 text-xs font-semibold text-rose-200 shadow-xl backdrop-blur">
+              <div id="violationBanner" class="pointer-events-none absolute bottom-4 left-1/2 z-10 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-rose-500/50 bg-rose-950/90 px-4 py-1.5 text-xs font-semibold text-rose-200 shadow-xl backdrop-blur">
                 <i data-lucide="triangle-alert" class="h-4 w-4 text-rose-400"></i>
                 <span id="violationBannerText">ตรวจพบผู้ไม่ใส่หมวก!</span>
               </div>
             </div>
 
-            <div class="flex items-center justify-between gap-2 border-t t-border px-4 py-2.5 text-xs t-muted">
+            <!-- CCTV Video Playback Bar (shown only when a video clip is loaded) -->
+            <div id="videoControlsBar" class="hidden flex-wrap items-center gap-2.5 border-t t-border px-4 py-2.5 text-xs">
+              <button id="btnVideoPlayPause" type="button" class="btn-primary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+                <i id="videoPlayIcon" data-lucide="pause" class="h-3.5 w-3.5"></i>
+                <span id="videoPlayLabel">พัก</span>
+              </button>
+              <input id="videoSeekBar" type="range" min="0" max="100" step="0.1" value="0" aria-label="เลื่อนเวลาคลิป" class="min-w-[120px] flex-1">
+              <span id="videoTimeLabel" class="tabular-nums font-mono text-[11px] t-sec">00:00 / 00:00</span>
+              <select id="videoSpeedSelect" aria-label="ความเร็วคลิป" class="btn-secondary rounded-lg px-2 py-1 text-[11px] font-mono t-text focus:outline-none">
+                <option value="0.5">0.5x</option>
+                <option value="1" selected>1.0x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2.0x</option>
+              </select>
+              <button id="btnVideoLoop" type="button" class="btn-secondary inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px]" title="เล่นวนซ้ำ">
+                <i data-lucide="repeat" class="h-3.5 w-3.5"></i>
+                <span>วนซ้ำ</span>
+              </button>
+              <button id="btnCloseVideo" type="button" class="btn-secondary inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-rose-400" title="ปิดคลิป">
+                <i data-lucide="x" class="h-3.5 w-3.5"></i>
+                <span>ปิดคลิป</span>
+              </button>
+            </div>
+
+            <!-- Monitor Telemetry Footer -->
+            <div class="flex items-center justify-between gap-2 border-t t-border px-4 py-2 text-xs t-muted">
               <span id="lastFrameInfo">ยังไม่ได้เริ่มตรวจจับ</span>
               <span id="engineBadgeText" class="font-mono text-[11px]">ONNX</span>
             </div>
           </div>
 
-          <!-- Recent Filmstrip -->
-          <div class="t-card rounded-2xl p-4">
-            <div class="mb-3 flex items-center justify-between">
-              <h3 class="text-xs font-semibold uppercase tracking-wider t-sec">ภาพที่บันทึกล่าสุด</h3>
-              <button id="btnViewAllGallery" type="button" class="text-xs font-medium t-sec hover:underline">ดูทั้งหมด →</button>
+          <!-- Right Live Event Timeline Panel (4 cols on xl — UniFi Protect / Verkada style) -->
+          <aside class="t-card flex flex-col overflow-hidden rounded-2xl xl:col-span-4">
+            <div class="flex items-center justify-between border-b t-border px-4 py-3">
+              <div class="flex items-center gap-2">
+                <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+                <h3 class="text-xs font-semibold tracking-wide t-text">ไทม์ไลน์เหตุการณ์สด</h3>
+              </div>
+              <button id="btnViewAllGallery" type="button" class="text-[11px] font-medium t-sec hover:underline">คลังทั้งหมด →</button>
             </div>
-            <div id="recentThumbsGrid" class="grid grid-cols-2 gap-3 sm:grid-cols-4"></div>
-          </div>
+            <div class="flex items-center gap-1.5 border-b t-border px-3.5 py-2">
+              <button id="btnFeedAll" type="button" class="btn-primary rounded-md px-2.5 py-1 text-[11px] font-medium">ทั้งหมด</button>
+              <button id="btnFeedViol" type="button" class="btn-secondary rounded-md px-2.5 py-1 text-[11px] font-medium text-rose-400">เฉพาะไม่ใส่หมวก</button>
+            </div>
+            <div id="recentThumbsGrid" class="scroll-thin flex-1 space-y-2.5 overflow-y-auto p-3 max-h-[520px]"></div>
+          </aside>
         </div>
 
         <!-- VIEW 2: GALLERY -->
@@ -886,6 +991,14 @@
         wideMode: false,
         stream: null,
         isWebcamRunning: false,
+        isVideoRunning: false,
+        videoRafId: null,
+        videoUrl: null,
+        videoLoop: false,
+        hlsInstance: null,
+        isHlsRunning: false,
+        hlsRafId: null,
+        feedFilter: 'all',
         rafId: null,
         lastSavedAt: 0,
         lastBeepAt: 0,
@@ -937,6 +1050,35 @@
         btnSwitchCam: document.getElementById('btnSwitchCam'),
         btnUploadImg: document.getElementById('btnUploadImg'),
         imageFileInput: document.getElementById('imageFileInput'),
+        btnUploadVideo: document.getElementById('btnUploadVideo'),
+        btnUploadVideoCenter: document.getElementById('btnUploadVideoCenter'),
+        videoFileInput: document.getElementById('videoFileInput'),
+        uploadedVideo: document.getElementById('uploadedVideo'),
+        videoControlsBar: document.getElementById('videoControlsBar'),
+        btnVideoPlayPause: document.getElementById('btnVideoPlayPause'),
+        videoPlayIcon: document.getElementById('videoPlayIcon'),
+        videoPlayLabel: document.getElementById('videoPlayLabel'),
+        videoSeekBar: document.getElementById('videoSeekBar'),
+        videoTimeLabel: document.getElementById('videoTimeLabel'),
+        videoSpeedSelect: document.getElementById('videoSpeedSelect'),
+        btnVideoLoop: document.getElementById('btnVideoLoop'),
+        btnCloseVideo: document.getElementById('btnCloseVideo'),
+        btnToggleHls: document.getElementById('btnToggleHls'),
+        btnHlsCenter: document.getElementById('btnHlsCenter'),
+        hlsConnectBar: document.getElementById('hlsConnectBar'),
+        hlsUrlInput: document.getElementById('hlsUrlInput'),
+        btnConnectHls: document.getElementById('btnConnectHls'),
+        btnCloseHlsBar: document.getElementById('btnCloseHlsBar'),
+        hlsVideo: document.getElementById('hlsVideo'),
+        btnCaptureScreen: document.getElementById('btnCaptureScreen'),
+        btnScreenCenter: document.getElementById('btnScreenCenter'),
+        btnFullscreen: document.getElementById('btnFullscreen'),
+        dropZone: document.getElementById('dropZone'),
+        osdDot: document.getElementById('osdDot'),
+        osdChannelLabel: document.getElementById('osdChannelLabel'),
+        osdClock: document.getElementById('osdClock'),
+        btnFeedAll: document.getElementById('btnFeedAll'),
+        btnFeedViol: document.getElementById('btnFeedViol'),
         btnToggleWide: document.getElementById('btnToggleWide'),
         wideLabel: document.getElementById('wideLabel'),
         btnManualCapture: document.getElementById('btnManualCapture'),
@@ -1339,7 +1481,7 @@
         el.inferenceMs.textContent = Math.round(ms) + ' ms';
 
         let helmetCount = 0, noHelmetCount = 0;
-        if (state.source !== 'webcam') {
+        if (state.source !== 'webcam' && state.source !== 'video' && state.source !== 'screen' && state.source !== 'hls') {
           if (el.outputCanvas.width !== srcW || el.outputCanvas.height !== srcH) {
             el.outputCanvas.width = srcW;
             el.outputCanvas.height = srcH;
@@ -1402,7 +1544,7 @@
           timestamp: now.toISOString(),
           displayTime: now.toLocaleString('th-TH', { hour12: false }),
           shortTime: now.toLocaleTimeString('th-TH', { hour12: false }),
-          source: state.source === 'webcam' ? 'กล้องสด' : 'อัปโหลดรูป',
+          source: state.source === 'webcam' ? 'กล้องเครื่อง' : (state.source === 'screen' ? 'CCTV สด (จอ)' : (state.source === 'hls' ? 'CCTV สด (HLS)' : (state.source === 'video' ? 'คลิป CCTV' : 'อัปโหลดรูป'))),
           helmet, noHelmet,
           status: noHelmet > 0 ? 'violation' : 'safe',
           imageData
@@ -1439,21 +1581,39 @@
       }
 
       function renderRecentThumbs() {
-        const recent = getFilteredRecords().slice(0, 4);
+        let list = getFilteredRecords();
+        if (state.feedFilter === 'violation') list = list.filter((r) => r.status === 'violation');
+        const recent = list.slice(0, 12);
         if (recent.length === 0) {
           el.recentThumbsGrid.innerHTML =
-            '<div class="col-span-full rounded-xl border border-dashed t-border py-7 text-center text-xs t-muted">ยังไม่มีภาพที่บันทึกในวันที่เลือก</div>';
+            '<div class="flex flex-col items-center justify-center rounded-xl border border-dashed t-border px-4 py-10 text-center text-xs t-muted">' +
+              '<p>ยังไม่มีเหตุการณ์ในตัวกรองนี้</p>' +
+              '<p class="mt-1 text-[11px] opacity-75">ภาพที่ตรวจพบจะเด้งขึ้นที่นี่แบบเรียลไทม์</p>' +
+            '</div>';
           return;
         }
         el.recentThumbsGrid.innerHTML = recent.map((r) => {
-          const badge = (r.noHelmet || 0) > 0
-            ? '<span class="rounded bg-rose-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">ไม่ใส่ ' + r.noHelmet + '</span>'
-            : '<span class="rounded bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-950">ใส่ ' + (r.helmet || 0) + '</span>';
-          return '<button type="button" data-open-id="' + r.id + '" class="group t-subtle overflow-hidden rounded-xl text-left transition hover:border-zinc-500">' +
-            '<img src="' + r.imageData + '" alt="snapshot" class="aspect-video w-full object-cover group-hover:scale-105 transition">' +
-            '<div class="flex items-center justify-between p-2 text-[10px]">' +
-              '<span class="font-mono t-muted">' + r.shortTime + '</span>' + badge +
-            '</div></button>';
+          const isViol = r.status === 'violation';
+          const accent = isViol ? 'border-l-2 border-l-rose-500' : 'border-l-2 border-l-emerald-500';
+          const badge = isViol
+            ? '<span class="rounded bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-400">ไม่ใส่หมวก</span>'
+            : '<span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">ปกติ</span>';
+          return '<button type="button" data-open-id="' + r.id + '" class="t-subtle gallery-card flex w-full items-center gap-2.5 overflow-hidden rounded-xl p-2 text-left ' + accent + '">' +
+            '<div class="h-14 w-20 shrink-0 overflow-hidden rounded-lg bg-black">' +
+              '<img src="' + r.imageData + '" alt="เหตุการณ์" class="h-full w-full object-cover">' +
+            '</div>' +
+            '<div class="min-w-0 flex-1">' +
+              '<div class="flex items-center justify-between gap-1.5">' +
+                '<span class="font-mono text-[11px] font-medium t-text">' + r.shortTime + '</span>' +
+                badge +
+              '</div>' +
+              '<div class="mt-1 flex items-center gap-2 text-[11px]">' +
+                '<span class="text-emerald-400">ใส่ ' + (r.helmet || 0) + '</span>' +
+                '<span class="text-rose-400">ไม่ใส่ ' + (r.noHelmet || 0) + '</span>' +
+              '</div>' +
+              '<p class="mt-0.5 truncate text-[10px] t-muted">' + (r.source || 'กล้องสด') + '</p>' +
+            '</div>' +
+          '</button>';
         }).join('');
         el.recentThumbsGrid.querySelectorAll('[data-open-id]').forEach((b) => b.addEventListener('click', () => openModal(b.getAttribute('data-open-id'))));
       }
@@ -1640,7 +1800,7 @@
             el.hudOverlay.classList.add('flex');
             el.camResBadge.textContent = srcW + ' × ' + srcH;
             el.inferenceMs.textContent = 'รอโมเดล';
-            if (state.source !== 'webcam') {
+            if (state.source !== 'webcam' && state.source !== 'video' && state.source !== 'screen' && state.source !== 'hls') {
               if (el.outputCanvas.width !== srcW || el.outputCanvas.height !== srcH) {
                 el.outputCanvas.width = srcW;
                 el.outputCanvas.height = srcH;
@@ -1664,7 +1824,198 @@
         drawAndProcess(freezeCanvas, srcW, srcH, dets, performance.now() - t0, forceSave);
       }
 
+      function setOsdState(label, mode) {
+        if (el.osdChannelLabel) el.osdChannelLabel.textContent = label;
+        if (!el.osdDot) return;
+        el.osdDot.className = 'h-2 w-2 rounded-full';
+        if (mode === 'live') el.osdDot.classList.add('bg-rose-500', 'animate-pulse');
+        else if (mode === 'hls') el.osdDot.classList.add('bg-emerald-400', 'animate-pulse');
+        else if (mode === 'clip') el.osdDot.classList.add('bg-amber-400');
+        else el.osdDot.classList.add('bg-zinc-500');
+      }
+
+      function stopHlsStream(showEmpty) {
+        state.isHlsRunning = false;
+        if (state.hlsRafId) { cancelAnimationFrame(state.hlsRafId); state.hlsRafId = null; }
+        if (state.hlsInstance) { try { state.hlsInstance.destroy(); } catch (_) {} state.hlsInstance = null; }
+        el.hlsVideo.pause();
+        el.hlsVideo.removeAttribute('src');
+        el.hlsVideo.load();
+        if (showEmpty) {
+          state.latestDetections = [];
+          state.lastFreezeReady = false;
+          el.btnStopCam.classList.add('hidden');
+          el.btnStartCam.classList.remove('hidden');
+          el.liveBadge.classList.add('hidden');
+          el.liveBadge.classList.remove('inline-flex');
+          el.sidebarLiveDot.classList.add('hidden');
+          el.fpsSideLabel.textContent = 'FPS: —';
+          setOsdState('CAM-01 · STANDBY', 'idle');
+        }
+      }
+
+      async function startHlsStream(rawUrl) {
+        const url = (rawUrl || '').trim();
+        if (!url || !/^https?:\/\//i.test(url)) {
+          showToast('กรุณาวางลิงก์สตรีมที่ขึ้นต้นด้วย https:// (เช่น .m3u8)', 'warn');
+          return;
+        }
+        stopWebcam();
+        stopUploadedVideo(false);
+        stopHlsStream(false);
+        state.source = 'hls';
+        el.webcamEmpty.classList.add('hidden');
+        el.outputCanvas.classList.remove('hidden');
+        el.btnStartCam.classList.add('hidden');
+        el.btnStopCam.classList.remove('hidden');
+        el.liveBadge.classList.remove('hidden');
+        el.liveBadge.classList.add('inline-flex');
+        el.sidebarLiveDot.classList.remove('hidden');
+        setOsdState('CAM-01 · CONNECTING...', 'hls');
+        showToast('กำลังเชื่อมต่อสตรีม CCTV สด...', 'info');
+
+        const v = el.hlsVideo;
+        const onReadyPlay = async () => {
+          try { await v.play(); } catch (_) {}
+          state.isHlsRunning = true;
+          setOsdState('CAM-01 · HLS CCTV LIVE', 'live');
+          showToast('เชื่อมต่อสตรีม .m3u8 สำเร็จ', 'success');
+
+          let renderFrames = 0, fpsAt = performance.now(), aiBusy = false;
+          state.latestDetections = [];
+          const loop = () => {
+            if (!state.isHlsRunning) return;
+            if (v.readyState >= 2) {
+              const vw = v.videoWidth, vh = v.videoHeight;
+              if (vw > 0 && vh > 0) {
+                if (el.outputCanvas.width !== vw || el.outputCanvas.height !== vh) {
+                  el.outputCanvas.width = vw;
+                  el.outputCanvas.height = vh;
+                }
+                try {
+                  ctx.drawImage(v, 0, 0, vw, vh);
+                  if (state.latestDetections.length > 0) drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1);
+                  renderFrames++;
+                  const now = performance.now();
+                  if (now - fpsAt >= 1000) {
+                    el.fpsSideLabel.textContent = 'FPS: ' + renderFrames;
+                    renderFrames = 0;
+                    fpsAt = now;
+                  }
+                  if (!aiBusy) {
+                    aiBusy = true;
+                    runDetectionOnSource(v, vw, vh, false)
+                      .catch(() => {})
+                      .finally(() => {
+                        const gap = (state.onnxBackend === 'WebGPU' || state.onnxBackend === 'WebGL') ? 0 : 40;
+                        if (gap > 0) setTimeout(() => { aiBusy = false; }, gap);
+                        else aiBusy = false;
+                      });
+                  }
+                } catch (_) {
+                  showToast('สตรีมนี้บล็อก CORS ทำให้ AI อ่านพิกเซลไม่ได้ แนะนำใช้ปุ่ม "จับแท็บ/จอสด" แทนครับ', 'error');
+                  stopHlsStream(true);
+                  return;
+                }
+              }
+            }
+            if (state.isHlsRunning) state.hlsRafId = requestAnimationFrame(loop);
+          };
+          state.hlsRafId = requestAnimationFrame(loop);
+        };
+
+        if (window.Hls && window.Hls.isSupported()) {
+          const hls = new window.Hls({ enableWorker: true, lowLatencyMode: true });
+          state.hlsInstance = hls;
+          hls.loadSource(url);
+          hls.attachMedia(v);
+          hls.on(window.Hls.Events.MANIFEST_PARSED, onReadyPlay);
+          hls.on(window.Hls.Events.ERROR, (_, data) => {
+            if (data && data.fatal) {
+              showToast('เชื่อมต่อสตรีมไม่ได้ (ลิงก์ออฟไลน์หรือติด CORS) ลองใช้ "จับแท็บ/จอสด" แทนครับ', 'error');
+              stopHlsStream(true);
+            }
+          });
+        } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
+          v.src = url;
+          v.addEventListener('loadedmetadata', onReadyPlay, { once: true });
+        } else {
+          showToast('เบราว์เซอร์นี้ไม่รองรับสตรีม HLS (.m3u8)', 'error');
+          stopHlsStream(true);
+        }
+      }
+
+      async function startScreenCapture() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+          showToast('เบราว์เซอร์นี้ไม่รองรับการจับภาพหน้าจอ (แนะนำใช้บนคอมพิวเตอร์ Chrome/Edge)', 'warn');
+          return;
+        }
+        stopUploadedVideo(false);
+        stopHlsStream(false);
+        stopWebcam();
+        state.source = 'screen';
+        try {
+          const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 } }, audio: false });
+          state.stream = stream;
+          el.webcamVideo.srcObject = stream;
+          await el.webcamVideo.play();
+          state.isWebcamRunning = true;
+          el.webcamEmpty.classList.add('hidden');
+          el.outputCanvas.classList.remove('hidden');
+          el.btnStartCam.classList.add('hidden');
+          el.btnStopCam.classList.remove('hidden');
+          el.liveBadge.classList.remove('hidden');
+          el.liveBadge.classList.add('inline-flex');
+          el.sidebarLiveDot.classList.remove('hidden');
+          setOsdState('CAM-01 · SCREEN CCTV LIVE', 'live');
+          showToast('กำลังรับภาพสดจากแท็บ/หน้าจอ CCTV', 'success');
+
+          const track = stream.getVideoTracks()[0];
+          if (track) track.addEventListener('ended', () => { stopWebcam(); setOsdState('CAM-01 · STANDBY', 'idle'); });
+
+          let renderFrames = 0, fpsAt = performance.now(), aiBusy = false;
+          state.latestDetections = [];
+          const loop = () => {
+            if (!state.isWebcamRunning) return;
+            if (el.webcamVideo.readyState >= 2) {
+              const vw = el.webcamVideo.videoWidth, vh = el.webcamVideo.videoHeight;
+              if (vw > 0 && vh > 0) {
+                if (el.outputCanvas.width !== vw || el.outputCanvas.height !== vh) {
+                  el.outputCanvas.width = vw;
+                  el.outputCanvas.height = vh;
+                }
+                ctx.drawImage(el.webcamVideo, 0, 0, vw, vh);
+                if (state.latestDetections.length > 0) drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1);
+                renderFrames++;
+                const now = performance.now();
+                if (now - fpsAt >= 1000) {
+                  el.fpsSideLabel.textContent = 'FPS: ' + renderFrames;
+                  renderFrames = 0;
+                  fpsAt = now;
+                }
+                if (!aiBusy) {
+                  aiBusy = true;
+                  runDetectionOnSource(el.webcamVideo, vw, vh, false)
+                    .catch(() => {})
+                    .finally(() => {
+                      const gap = (state.onnxBackend === 'WebGPU' || state.onnxBackend === 'WebGL') ? 0 : 40;
+                      if (gap > 0) setTimeout(() => { aiBusy = false; }, gap);
+                      else aiBusy = false;
+                    });
+                }
+              }
+            }
+            if (state.isWebcamRunning) state.rafId = requestAnimationFrame(loop);
+          };
+          state.rafId = requestAnimationFrame(loop);
+        } catch (_) {
+          showToast('ยกเลิกการแชร์หน้าจอแล้ว', 'info');
+        }
+      }
+
       async function startWebcam() {
+        stopUploadedVideo(false);
+        stopHlsStream(false);
         stopWebcam();
         state.source = 'webcam';
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1684,6 +2035,7 @@
           el.liveBadge.classList.remove('hidden');
           el.liveBadge.classList.add('inline-flex');
           el.sidebarLiveDot.classList.remove('hidden');
+          setOsdState('CAM-01 · WEBCAM LIVE', 'live');
 
           let renderFrames = 0, fpsAt = performance.now(), aiBusy = false;
           state.latestDetections = [];
@@ -1742,12 +2094,120 @@
         state.latestDetections = [];
         state.lastFreezeReady = false;
         el.fpsSideLabel.textContent = 'FPS: —';
+        setOsdState('CAM-01 · STANDBY', 'idle');
       }
 
       async function runImageDetection(img) {
         el.webcamEmpty.classList.add('hidden');
         el.outputCanvas.classList.remove('hidden');
         await runDetectionOnSource(img, img.naturalWidth, img.naturalHeight, true);
+      }
+
+      function formatVideoTime(sec) {
+        if (!isFinite(sec) || sec < 0) return '00:00';
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
+
+      function updateVideoPlayButton(playing) {
+        el.videoPlayLabel.textContent = playing ? 'พัก' : 'เล่นต่อ';
+        el.videoPlayIcon.setAttribute('data-lucide', playing ? 'pause' : 'play');
+        refreshIcons();
+      }
+
+      function stopUploadedVideo(showEmpty) {
+        state.isVideoRunning = false;
+        if (state.videoRafId) { cancelAnimationFrame(state.videoRafId); state.videoRafId = null; }
+        el.uploadedVideo.pause();
+        el.uploadedVideo.removeAttribute('src');
+        el.uploadedVideo.load();
+        if (state.videoUrl) { URL.revokeObjectURL(state.videoUrl); state.videoUrl = null; }
+        el.videoControlsBar.classList.add('hidden');
+        el.videoControlsBar.classList.remove('flex');
+        state.latestDetections = [];
+        state.lastFreezeReady = false;
+        if (showEmpty) {
+          el.outputCanvas.classList.add('hidden');
+          el.hudOverlay.classList.add('hidden');
+          el.webcamEmpty.classList.remove('hidden');
+          el.fpsSideLabel.textContent = 'FPS: —';
+          el.lastFrameInfo.textContent = 'ปิดคลิปวิดีโอแล้ว';
+          setOsdState('CAM-01 · STANDBY', 'idle');
+        }
+      }
+
+      async function startUploadedVideo(file) {
+        stopWebcam();
+        stopHlsStream(false);
+        stopUploadedVideo(false);
+        state.source = 'video';
+        state.videoUrl = URL.createObjectURL(file);
+        el.uploadedVideo.src = state.videoUrl;
+        el.uploadedVideo.loop = state.videoLoop;
+        el.uploadedVideo.playbackRate = parseFloat(el.videoSpeedSelect.value) || 1;
+        el.webcamEmpty.classList.add('hidden');
+        el.outputCanvas.classList.remove('hidden');
+        el.videoControlsBar.classList.remove('hidden');
+        el.videoControlsBar.classList.add('flex');
+
+        try {
+          await el.uploadedVideo.play();
+        } catch (_) {
+          showToast('ไม่สามารถเล่นไฟล์วิดีโอนี้ได้', 'error');
+          stopUploadedVideo(true);
+          return;
+        }
+
+        state.isVideoRunning = true;
+        updateVideoPlayButton(true);
+        setOsdState('CAM-01 · CCTV CLIP', 'clip');
+        showToast('กำลังตรวจจับคลิป: ' + file.name, 'info');
+
+        let renderFrames = 0, fpsAt = performance.now(), aiBusy = false;
+        const loop = () => {
+          if (!state.isVideoRunning) return;
+          const v = el.uploadedVideo;
+          if (v.readyState >= 2) {
+            const vw = v.videoWidth, vh = v.videoHeight;
+            if (vw > 0 && vh > 0) {
+              if (el.outputCanvas.width !== vw || el.outputCanvas.height !== vh) {
+                el.outputCanvas.width = vw;
+                el.outputCanvas.height = vh;
+              }
+              ctx.drawImage(v, 0, 0, vw, vh);
+              if (state.latestDetections.length > 0) {
+                drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1);
+              }
+              if (isFinite(v.duration) && v.duration > 0) {
+                el.videoSeekBar.max = String(v.duration);
+                el.videoSeekBar.value = String(v.currentTime);
+                el.videoTimeLabel.textContent = formatVideoTime(v.currentTime) + ' / ' + formatVideoTime(v.duration);
+              }
+              if (!v.paused && !v.ended) {
+                renderFrames++;
+                const now = performance.now();
+                if (now - fpsAt >= 1000) {
+                  el.fpsSideLabel.textContent = 'FPS: ' + renderFrames;
+                  renderFrames = 0;
+                  fpsAt = now;
+                }
+                if (!aiBusy) {
+                  aiBusy = true;
+                  runDetectionOnSource(v, vw, vh, false)
+                    .catch(() => {})
+                    .finally(() => {
+                      const gap = (state.onnxBackend === 'WebGPU' || state.onnxBackend === 'WebGL') ? 0 : 40;
+                      if (gap > 0) setTimeout(() => { aiBusy = false; }, gap);
+                      else aiBusy = false;
+                    });
+                }
+              }
+            }
+          }
+          if (state.isVideoRunning) state.videoRafId = requestAnimationFrame(loop);
+        };
+        state.videoRafId = requestAnimationFrame(loop);
       }
 
       // ---------- Navigation ----------
@@ -1822,7 +2282,7 @@
 
       el.btnStartCam.addEventListener('click', startWebcam);
       el.btnStartCamCenter.addEventListener('click', startWebcam);
-      el.btnStopCam.addEventListener('click', stopWebcam);
+      el.btnStopCam.addEventListener('click', () => { stopWebcam(); stopHlsStream(true); });
       el.btnSwitchCam.addEventListener('click', () => {
         state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
         if (state.isWebcamRunning) startWebcam();
@@ -1843,7 +2303,10 @@
       el.imageFileInput.addEventListener('change', (e) => {
         const f = e.target.files && e.target.files[0];
         if (!f || !f.type.startsWith('image/')) return;
+        stopUploadedVideo(false);
+        stopHlsStream(false);
         stopWebcam();
+        setOsdState('CAM-01 · SNAPSHOT', 'idle');
         state.source = 'upload';
         const reader = new FileReader();
         reader.onload = (ev) => {
@@ -1852,6 +2315,99 @@
           img.src = ev.target.result;
         };
         reader.readAsDataURL(f);
+      });
+
+      el.btnUploadVideo.addEventListener('click', () => el.videoFileInput.click());
+      el.btnUploadVideoCenter.addEventListener('click', () => el.videoFileInput.click());
+      el.videoFileInput.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f || !f.type.startsWith('video/')) return;
+        startUploadedVideo(f);
+        e.target.value = '';
+      });
+
+      el.btnVideoPlayPause.addEventListener('click', () => {
+        if (!state.isVideoRunning) return;
+        if (el.uploadedVideo.paused || el.uploadedVideo.ended) {
+          if (el.uploadedVideo.ended) el.uploadedVideo.currentTime = 0;
+          el.uploadedVideo.play().then(() => updateVideoPlayButton(true)).catch(() => {});
+        } else {
+          el.uploadedVideo.pause();
+          updateVideoPlayButton(false);
+        }
+      });
+
+      el.videoSeekBar.addEventListener('input', (e) => {
+        if (!state.isVideoRunning) return;
+        el.uploadedVideo.currentTime = parseFloat(e.target.value) || 0;
+        if (el.uploadedVideo.paused && el.uploadedVideo.readyState >= 2) {
+          runDetectionOnSource(el.uploadedVideo, el.uploadedVideo.videoWidth, el.uploadedVideo.videoHeight, false);
+        }
+      });
+
+      el.videoSpeedSelect.addEventListener('change', (e) => {
+        el.uploadedVideo.playbackRate = parseFloat(e.target.value) || 1;
+      });
+
+      el.btnVideoLoop.addEventListener('click', () => {
+        state.videoLoop = !state.videoLoop;
+        el.uploadedVideo.loop = state.videoLoop;
+        el.btnVideoLoop.classList.toggle('nav-btn-active', state.videoLoop);
+        showToast(state.videoLoop ? 'เปิดเล่นคลิปวนซ้ำแล้ว' : 'ปิดเล่นคลิปวนซ้ำแล้ว', 'info');
+      });
+
+      el.btnCloseVideo.addEventListener('click', () => stopUploadedVideo(true));
+
+      const toggleHlsBar = (forceShow) => {
+        const show = typeof forceShow === 'boolean' ? forceShow : el.hlsConnectBar.classList.contains('hidden');
+        el.hlsConnectBar.classList.toggle('hidden', !show);
+        el.hlsConnectBar.classList.toggle('flex', show);
+        if (show) setTimeout(() => el.hlsUrlInput.focus(), 50);
+      };
+      el.btnToggleHls.addEventListener('click', () => toggleHlsBar());
+      el.btnHlsCenter.addEventListener('click', () => toggleHlsBar(true));
+      el.btnCloseHlsBar.addEventListener('click', () => toggleHlsBar(false));
+      el.btnConnectHls.addEventListener('click', () => startHlsStream(el.hlsUrlInput.value));
+      el.hlsUrlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') startHlsStream(el.hlsUrlInput.value); });
+
+      el.btnCaptureScreen.addEventListener('click', startScreenCapture);
+      el.btnScreenCenter.addEventListener('click', startScreenCapture);
+
+      el.btnFullscreen.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          if (el.dropZone.requestFullscreen) el.dropZone.requestFullscreen().catch(() => {});
+        } else if (document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      el.btnFeedAll.addEventListener('click', () => {
+        state.feedFilter = 'all';
+        el.btnFeedAll.className = 'btn-primary rounded-md px-2.5 py-1 text-[11px] font-medium';
+        el.btnFeedViol.className = 'btn-secondary rounded-md px-2.5 py-1 text-[11px] font-medium text-rose-400';
+        renderRecentThumbs();
+      });
+      el.btnFeedViol.addEventListener('click', () => {
+        state.feedFilter = 'violation';
+        el.btnFeedViol.className = 'btn-primary rounded-md px-2.5 py-1 text-[11px] font-medium';
+        el.btnFeedAll.className = 'btn-secondary rounded-md px-2.5 py-1 text-[11px] font-medium';
+        renderRecentThumbs();
+      });
+
+      // Live CCTV OSD Clock (updates every second)
+      const updateOsdClock = () => {
+        if (!el.osdClock) return;
+        const d = new Date();
+        el.osdClock.textContent = d.toLocaleTimeString('th-TH', { hour12: false });
+      };
+      updateOsdClock();
+      setInterval(updateOsdClock, 1000);
+
+      el.uploadedVideo.addEventListener('ended', () => {
+        if (!state.videoLoop) {
+          updateVideoPlayButton(false);
+          showToast('ตรวจจับคลิปจบแล้ว ดูผลในคลังภาพและ Report รายวันได้เลย', 'success');
+        }
       });
 
       el.btnManualCapture.addEventListener('click', () => {
