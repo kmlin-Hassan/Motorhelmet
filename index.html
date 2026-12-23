@@ -10,7 +10,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.31.1/ort.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.all.min.js"></script>
   <style>
     /* Shadcn / Linear inspired neutral zinc design tokens */
     :root, [data-theme="dark"] {
@@ -870,6 +870,8 @@
         onnxSession: null,
         onnxModelName: '',
         onnxInputSize: 640,
+        onnxBackend: '',
+        onnxInputBuf: null,
         cocoModel: null,
         cocoLoading: false,
         confThreshold: 0.30,
@@ -1095,21 +1097,67 @@
       }
 
       // ---------- Model Loaders ----------
+      async function createFastOnnxSession(modelSource) {
+        window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+        window.ort.env.wasm.simd = true;
+
+        // 1) Try WebGPU first (GPU-accelerated on modern Android Chrome / Desktop; proxy must be false)
+        if (typeof navigator !== 'undefined' && navigator.gpu) {
+          try {
+            window.ort.env.wasm.proxy = false;
+            const sess = await window.ort.InferenceSession.create(modelSource, {
+              executionProviders: ['webgpu'],
+              graphOptimizationLevel: 'all'
+            });
+            return { session: sess, backend: 'WebGPU' };
+          } catch (_) {}
+        }
+
+        // 2) Try WebGL (GPU fallback for older mobile GPUs)
+        try {
+          window.ort.env.wasm.proxy = false;
+          const sess = await window.ort.InferenceSession.create(modelSource, {
+            executionProviders: ['webgl'],
+            graphOptimizationLevel: 'all'
+          });
+          return { session: sess, backend: 'WebGL' };
+        } catch (_) {}
+
+        // 3) Fallback to WASM inside a background Web Worker (keeps camera UI 30-60 FPS)
+        try {
+          window.ort.env.wasm.proxy = true;
+          const sess = await window.ort.InferenceSession.create(modelSource, {
+            executionProviders: ['wasm'],
+            graphOptimizationLevel: 'all'
+          });
+          return { session: sess, backend: 'WASM-Worker' };
+        } catch (_) {
+          window.ort.env.wasm.proxy = false;
+          const sess = await window.ort.InferenceSession.create(modelSource, {
+            executionProviders: ['wasm'],
+            graphOptimizationLevel: 'all'
+          });
+          return { session: sess, backend: 'WASM' };
+        }
+      }
+
       async function tryAutoLoadBestOnnx() {
         if (!window.ort || !/^https?:/.test(window.location.protocol)) {
           setModelStatus('รอไฟล์ best.onnx', 'idle');
           return false;
         }
         try {
-          window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
           const resp = await fetch('./best.onnx', { method: 'HEAD' });
           if (!resp.ok) { setModelStatus('รอไฟล์ best.onnx', 'idle'); return false; }
           setModelStatus('กำลังโหลด best.onnx...', 'loading');
-          state.onnxSession = await window.ort.InferenceSession.create('./best.onnx', { executionProviders: ['wasm'] });
+          const res = await createFastOnnxSession('./best.onnx');
+          state.onnxSession = res.session;
+          state.onnxBackend = res.backend;
           state.onnxModelName = 'best.onnx';
-          el.onnxFileLabel.textContent = 'โหลดอัตโนมัติ: best.onnx';
-          setModelStatus('ONNX: best.onnx', 'ready');
-          showToast('โหลดโมเดล best.onnx อัตโนมัติสำเร็จ', 'success');
+          el.engineBadgeText.textContent = 'ONNX · ' + res.backend;
+          el.onnxFileLabel.textContent = 'โหลดอัตโนมัติ: best.onnx (' + res.backend + ')';
+          setModelStatus('best.onnx (' + res.backend + ')', 'ready');
+          showToast('โหลด best.onnx สำเร็จ (' + res.backend + ')', 'success');
           return true;
         } catch (_) {
           setModelStatus('รอไฟล์ best.onnx', 'idle');
@@ -1121,15 +1169,16 @@
         if (!window.ort) { showToast('ไม่พบ ONNX Runtime Web', 'error'); return; }
         setModelStatus('กำลังโหลด ' + file.name + '...', 'loading');
         try {
-          window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
           const buf = await file.arrayBuffer();
-          state.onnxSession = await window.ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
+          const res = await createFastOnnxSession(buf);
+          state.onnxSession = res.session;
+          state.onnxBackend = res.backend;
           state.onnxModelName = file.name;
           state.engine = 'onnx';
-          el.engineBadgeText.textContent = 'ONNX';
-          el.onnxFileLabel.textContent = file.name;
-          setModelStatus('ONNX: ' + file.name, 'ready');
-          showToast('โหลดโมเดล ' + file.name + ' สำเร็จ', 'success');
+          el.engineBadgeText.textContent = 'ONNX · ' + res.backend;
+          el.onnxFileLabel.textContent = file.name + ' (' + res.backend + ')';
+          setModelStatus(file.name + ' (' + res.backend + ')', 'ready');
+          showToast('โหลดโมเดล ' + file.name + ' สำเร็จ (' + res.backend + ')', 'success');
           if (state.source === 'upload' && state.uploadedImage) runImageDetection(state.uploadedImage);
         } catch (err) {
           state.onnxSession = null;
@@ -1191,18 +1240,23 @@
         scratchCtx.drawImage(sourceEl, padX, padY, nw, nh);
 
         const imgData = scratchCtx.getImageData(0, 0, size, size).data;
-        const floatData = new Float32Array(3 * size * size);
         const area = size * size;
-        for (let i = 0; i < area; i++) {
-          floatData[i] = imgData[i * 4] / 255;
-          floatData[area + i] = imgData[i * 4 + 1] / 255;
-          floatData[area * 2 + i] = imgData[i * 4 + 2] / 255;
+        if (!state.onnxInputBuf || state.onnxInputBuf.length !== 3 * area) {
+          state.onnxInputBuf = new Float32Array(3 * area);
+        }
+        const floatData = state.onnxInputBuf;
+        const inv255 = 1 / 255;
+        for (let i = 0, p = 0; i < area; i++, p += 4) {
+          floatData[i] = imgData[p] * inv255;
+          floatData[area + i] = imgData[p + 1] * inv255;
+          floatData[area * 2 + i] = imgData[p + 2] * inv255;
         }
 
         const tensor = new window.ort.Tensor('float32', floatData, [1, 3, size, size]);
         const outputs = await state.onnxSession.run({ [state.onnxSession.inputNames[0]]: tensor });
         const output = outputs[state.onnxSession.outputNames[0]];
-        const dims = output.dims, data = output.data;
+        const dims = output.dims;
+        const data = (typeof output.getData === 'function') ? await output.getData() : output.data;
         const classNames = el.onnxClassesInput.value.split(',').map((s) => s.trim()).filter(Boolean);
         const raw = [];
 
@@ -1238,6 +1292,8 @@
             }
           }
         }
+        try { if (typeof tensor.dispose === 'function') tensor.dispose(); } catch (_) {}
+        try { if (typeof output.dispose === 'function') output.dispose(); } catch (_) {}
         return applyNMS(raw, state.iouThreshold);
       }
 
@@ -1655,7 +1711,11 @@
                   aiBusy = true;
                   runDetectionOnSource(el.webcamVideo, vw, vh, false)
                     .catch(() => {})
-                    .finally(() => { aiBusy = false; });
+                    .finally(() => {
+                      const gap = (state.onnxBackend === 'WebGPU' || state.onnxBackend === 'WebGL') ? 0 : 40;
+                      if (gap > 0) setTimeout(() => { aiBusy = false; }, gap);
+                      else aiBusy = false;
+                    });
                 }
               }
             }
