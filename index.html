@@ -345,6 +345,54 @@
       .print-reset { margin-left: 0 !important; padding-left: 0 !important; }
       .t-card, .t-subtle { border-color: #d4d4d8 !important; background: #fff !important; color: #000 !important; }
     }
+  
+    /* Micro-Interaction & Reaction Animations (Animate.css + Spring Physics inspired) */
+    @keyframes camTileIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(10px); filter: blur(4px); }
+      70% { opacity: 1; transform: scale(1.015) translateY(-2px); filter: blur(0); }
+      100% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); }
+    }
+    @keyframes camTileOut {
+      0% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(0.9); }
+    }
+    @keyframes camAlertShake {
+      0%, 100% { transform: translateX(0); }
+      18% { transform: translateX(-5px); }
+      36% { transform: translateX(5px); }
+      54% { transform: translateX(-3px); }
+      72% { transform: translateX(3px); }
+    }
+    @keyframes badgeBounceIn {
+      0% { opacity: 0; transform: scale(0.75) translateY(6px); }
+      65% { opacity: 1; transform: scale(1.06) translateY(-1px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes kpiPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+    @keyframes radarSweep {
+      0% { transform: translateY(-100%); opacity: 0; }
+      20% { opacity: 0.7; }
+      80% { opacity: 0.7; }
+      100% { transform: translateY(420%); opacity: 0; }
+    }
+    .cam-tile-enter { animation: camTileIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .cam-tile-exit { animation: camTileOut 0.22s ease-in forwards; pointer-events: none; }
+    .cam-alert-shake { animation: camAlertShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+    .badge-pop { animation: badgeBounceIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .kpi-pop { animation: kpiPop 0.32s cubic-bezier(0.22, 1, 0.36, 1); display: inline-block; }
+    .radar-beam {
+      position: absolute; inset-x: 0; top: 0; height: 22%;
+      background: linear-gradient(180deg, transparent, rgba(16, 185, 129, 0.22), transparent);
+      animation: radarSweep 1.8s linear infinite;
+      pointer-events: none;
+    }
+    button { transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease; }
+    button:active:not(:disabled) { transform: scale(0.95); }
+
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -583,16 +631,11 @@
               </div>
 
               <div class="flex flex-wrap items-center gap-1.5">
-                <div class="inline-flex items-center rounded-lg border t-border bg-black/25 p-0.5 text-xs" role="group" aria-label="รูปแบบจอ CCTV">
-                  <button id="btnLayoutSingle" type="button" class="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-1 text-[11px] font-medium text-emerald-300 transition" title="ดู 1 จอหลัก">
-                    <i data-lucide="square" class="h-3 w-3"></i>
-                    <span>1 จอ</span>
-                  </button>
-                  <button id="btnLayoutQuad" type="button" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium t-sec hover:t-text transition" title="ดู 4 จอพร้อมกัน (2×2 CCTV Wall)">
-                    <i data-lucide="layout-grid" class="h-3 w-3"></i>
-                    <span>4 จอ</span>
-                  </button>
-                </div>
+                <button id="btnAddCamera" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/25" title="เพิ่มจอกล้อง CCTV ได้สูงสุด 6 กล้อง">
+                  <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+                  <span>เพิ่มกล้อง</span>
+                  <span id="camCountBadge" class="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200">1/6</span>
+                </button>
                 <button id="btnToggleWide" type="button" class="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs">
                   <i data-lucide="minimize-2" class="h-3.5 w-3.5"></i>
                   <span id="wideLabel" class="hidden sm:inline">สัดส่วนจริง</span>
@@ -622,8 +665,10 @@
               </button>
             </div>
 
-            <!-- CCTV Monitor Stage -->
-            <div id="dropZone" class="stage-bg relative flex min-h-[380px] flex-1 items-center justify-center overflow-hidden p-3 sm:p-4">
+            <!-- Unified Dynamic CCTV Monitor Wall (1 to 6 Cameras) -->
+            <div id="cctvWall" class="stage-bg grid flex-1 grid-cols-1 gap-2.5 p-2.5 transition-all">
+            <div id="dropZone" class="relative flex min-h-[380px] flex-1 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-950/90 p-3 sm:p-4 transition-all">
+              <div id="cam1RadarBeam" class="radar-beam hidden z-10"></div>
               <div class="cctv-corner cctv-tl"></div>
               <div class="cctv-corner cctv-tr"></div>
               <div class="cctv-corner cctv-bl"></div>
@@ -686,9 +731,6 @@
               </div>
             </div>
 
-            <!-- MULTI-CAM 2x2 CCTV WALL -->
-            <div id="multiCamGrid" class="stage-bg hidden flex-1 grid-cols-1 gap-2.5 p-2.5 md:grid-cols-2">
-              <!-- Populated dynamically for CAM-01 .. CAM-04 -->
             </div>
 
             <!-- CCTV Video Playback Bar (shown only when a video clip is loaded) -->
@@ -1896,8 +1938,14 @@
         const filtered = getFilteredRecords();
         let th = 0, tn = 0;
         filtered.forEach((r) => { th += (r.helmet || 0); tn += (r.noHelmet || 0); });
-        el.kpiHelmetTotal.textContent = String(th);
-        el.kpiNoHelmetTotal.textContent = String(tn);
+        if (el.kpiHelmetTotal.textContent !== String(th)) {
+          el.kpiHelmetTotal.textContent = String(th);
+          el.kpiHelmetTotal.classList.remove('kpi-pop'); void el.kpiHelmetTotal.offsetWidth; el.kpiHelmetTotal.classList.add('kpi-pop');
+        }
+        if (el.kpiNoHelmetTotal.textContent !== String(tn)) {
+          el.kpiNoHelmetTotal.textContent = String(tn);
+          el.kpiNoHelmetTotal.classList.remove('kpi-pop'); void el.kpiNoHelmetTotal.offsetWidth; el.kpiNoHelmetTotal.classList.add('kpi-pop');
+        }
         el.navGalleryCount.textContent = String(filtered.length);
 
         const pt = th + tn;
@@ -2276,40 +2324,90 @@
           let startedOnce = false;
           let lastVideoTime = -1;
           let stallTicks = 0;
-          let lastEndSN = -1;
-          let stalePlaylistTicks = 0;
-          let hardReconnectCount = 0;
+          let retryAttempt = 0;
           let reconnecting = false;
+          let connectTimer = null;
+          let retryTimer = null;
+          const radarBeam = document.getElementById('cam1RadarBeam');
 
-          const makeFreshHls = () => {
+          const setRadar = (on) => {
+            if (radarBeam) radarBeam.classList.toggle('hidden', !on);
+          };
+
+          const cleanResetVideo = () => {
             if (state.hlsInstance) {
+              try { state.hlsInstance.detachMedia(); } catch (_) {}
               try { state.hlsInstance.destroy(); } catch (_) {}
               state.hlsInstance = null;
             }
+            try {
+              v.pause();
+              v.removeAttribute('src');
+              v.load();
+            } catch (_) {}
+          };
+
+          const scheduleReconnect = (delayMs) => {
+            if (state.source !== 'hls') return;
+            if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+            if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+            reconnecting = true;
+            setRadar(true);
+            retryAttempt++;
+            const wait = delayMs || Math.min(6000, 1500 + retryAttempt * 1000);
+            setOsdState('CAM-01 · RECONNECTING (' + retryAttempt + ')...', 'hls');
+            cleanResetVideo();
+            retryTimer = setTimeout(() => {
+              retryTimer = null;
+              if (state.source !== 'hls') return;
+              makeFreshHls();
+            }, wait);
+          };
+
+          const makeFreshHls = () => {
+            if (state.source !== 'hls') return;
+            cleanResetVideo();
+            setRadar(true);
             const hls = new window.Hls({
               enableWorker: true,
               lowLatencyMode: false,
-              liveSyncDurationCount: 2,
-              liveMaxLatencyDurationCount: 5,
-              maxLiveSyncPlaybackRate: 1.25,
+              liveSyncDurationCount: 3,
+              liveMaxLatencyDurationCount: 10,
+              maxLiveSyncPlaybackRate: 1.2,
               backBufferLength: 0,
-              maxBufferLength: 10,
-              maxMaxBufferLength: 20,
-              maxBufferHole: 1.0,
-              nudgeMaxRetry: 8,
-              fragLoadingMaxRetry: 4,
-              manifestLoadingMaxRetry: 4,
-              levelLoadingMaxRetry: 4
+              maxBufferLength: 30,
+              maxMaxBufferLength: 60,
+              maxBufferHole: 1.5,
+              nudgeMaxRetry: 10,
+              fragLoadingTimeOut: 20000,
+              manifestLoadingTimeOut: 15000,
+              levelLoadingTimeOut: 15000,
+              fragLoadingMaxRetry: 6,
+              manifestLoadingMaxRetry: 6,
+              levelLoadingMaxRetry: 6
             });
             state.hlsInstance = hls;
-            lastEndSN = -1;
-            stalePlaylistTicks = 0;
 
-            hls.loadSource(url);
+            // Anti-deadlock guard: never hang forever on RECONNECTING...
+            if (connectTimer) clearTimeout(connectTimer);
+            connectTimer = setTimeout(() => {
+              if (state.hlsInstance === hls && reconnecting && state.source === 'hls') {
+                scheduleReconnect(2500);
+              }
+            }, 9000);
+
             hls.attachMedia(v);
+            hls.on(window.Hls.Events.MEDIA_ATTACHED, () => {
+              if (state.hlsInstance === hls) hls.loadSource(url);
+            });
 
             hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+              if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
               reconnecting = false;
+              retryAttempt = 0;
+              stallTicks = 0;
+              lastVideoTime = -1;
+              setRadar(false);
               v.play().catch(() => {});
               if (!startedOnce) {
                 startedOnce = true;
@@ -2319,70 +2417,47 @@
               }
             });
 
-            hls.on(window.Hls.Events.LEVEL_UPDATED, (_, data) => {
-              if (!data || !data.details || !data.details.live) return;
-              const endSN = data.details.endSN;
-              if (endSN === lastEndSN) {
-                stalePlaylistTicks++;
-                if (stalePlaylistTicks >= 3 && !reconnecting) {
-                  stalePlaylistTicks = 0;
-                  triggerHardReconnect();
-                }
-              } else {
-                lastEndSN = endSN;
-                stalePlaylistTicks = 0;
-              }
-            });
-
             hls.on(window.Hls.Events.ERROR, (_, data) => {
-              if (!data || !data.fatal) return;
-              if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR && hardReconnectCount < 10) {
-                hls.recoverMediaError();
-                v.play().catch(() => {});
-              } else if (hardReconnectCount < 10) {
-                triggerHardReconnect();
+              if (!data || !data.fatal || state.hlsInstance !== hls) return;
+              if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+                try { hls.recoverMediaError(); v.play().catch(() => {}); } catch (_) { scheduleReconnect(2000); }
               } else {
-                showToast('สตรีมหลุดการเชื่อมต่อ (ลิงก์ออฟไลน์หรือติด CORS) ลองกดเชื่อมต่อใหม่หรือใช้ "จับแท็บ/จอสด" ครับ', 'error');
-                stopHlsStream(true);
+                scheduleReconnect(2000);
               }
             });
-          };
-
-          const triggerHardReconnect = () => {
-            if (reconnecting || state.source !== 'hls') return;
-            reconnecting = true;
-            hardReconnectCount++;
-            stallTicks = 0;
-            lastVideoTime = -1;
-            setOsdState('CAM-01 · RECONNECTING...', 'hls');
-            setTimeout(() => {
-              if (state.source === 'hls') makeFreshHls();
-            }, 900);
           };
 
           makeFreshHls();
 
           if (state.hlsWatchdogId) clearInterval(state.hlsWatchdogId);
           state.hlsWatchdogId = setInterval(() => {
+            if (state.source !== 'hls') {
+              clearInterval(state.hlsWatchdogId);
+              state.hlsWatchdogId = null;
+              if (connectTimer) clearTimeout(connectTimer);
+              if (retryTimer) clearTimeout(retryTimer);
+              setRadar(false);
+              return;
+            }
             if (!state.isHlsRunning || !state.hlsInstance || reconnecting) return;
             if (v.paused && v.readyState >= 2) v.play().catch(() => {});
             const ct = v.currentTime;
             if (v.ended || (lastVideoTime > 0 && ct < lastVideoTime - 0.5)) {
-              triggerHardReconnect();
+              scheduleReconnect(1200);
               return;
             }
             if (Math.abs(ct - lastVideoTime) < 0.05) {
               stallTicks++;
-              if (stallTicks === 1) {
+              // Wait 9s before gentle forward-only nudge (Wowza chunks are often 6-10s)
+              if (stallTicks === 3) {
                 try {
                   const livePos = state.hlsInstance.liveSyncPosition;
-                  if (livePos && Number.isFinite(livePos) && livePos > ct + 1.5) {
-                    v.currentTime = livePos;
-                  }
+                  if (livePos && Number.isFinite(livePos) && livePos > ct + 1.5) v.currentTime = livePos;
                   v.play().catch(() => {});
                 } catch (_) {}
-              } else if (stallTicks >= 2) {
-                triggerHardReconnect();
+              } else if (stallTicks >= 6) {
+                // 18s frozen -> clean full reconnect with anti-deadlock retry
+                scheduleReconnect(1500);
               }
             } else {
               lastVideoTime = ct;
@@ -3016,123 +3091,190 @@
       el.btnPrintReport.addEventListener('click', () => window.print());
 
 
-      // ---------- Multi-Cam 2x2 CCTV Wall (CAM-01 .. CAM-04 + Round-Robin AI) ----------
-      const multiCam = {
-        mode: 'single', // 'single' | 'quad'
+      // ---------- Dynamic Multi-Camera CCTV Wall (CAM-01 + up to 5 extra = max 6 cameras) ----------
+      const MAX_CAMERAS = 6;
+      const cctvWall = document.getElementById('cctvWall');
+      const btnAddCamera = document.getElementById('btnAddCamera');
+      const camCountBadge = document.getElementById('camCountBadge');
+
+      const extraCams = {
         tiles: [],
+        nextSlotNum: 2,
         aiTimer: null,
         aiBusy: false,
-        rrIndex: 0,
-        initialized: false
+        rrIndex: 0
       };
 
-      const btnLayoutSingle = document.getElementById('btnLayoutSingle');
-      const btnLayoutQuad = document.getElementById('btnLayoutQuad');
-      const multiCamGrid = document.getElementById('multiCamGrid');
+      function updateWallGridLayout() {
+        const total = 1 + extraCams.tiles.length;
+        if (camCountBadge) camCountBadge.textContent = total + '/' + MAX_CAMERAS;
+        if (btnAddCamera) {
+          btnAddCamera.disabled = total >= MAX_CAMERAS;
+          btnAddCamera.classList.toggle('opacity-50', total >= MAX_CAMERAS);
+          btnAddCamera.classList.toggle('cursor-not-allowed', total >= MAX_CAMERAS);
+        }
+        if (!cctvWall) return;
+        cctvWall.classList.remove('grid-cols-1', 'md:grid-cols-2', 'xl:grid-cols-3');
+        if (total === 1) {
+          cctvWall.classList.add('grid-cols-1');
+          el.dropZone.classList.add('min-h-[380px]');
+          el.dropZone.classList.remove('aspect-video', 'min-h-[220px]');
+        } else if (total <= 4) {
+          cctvWall.classList.add('grid-cols-1', 'md:grid-cols-2');
+          el.dropZone.classList.remove('min-h-[380px]');
+          el.dropZone.classList.add('min-h-[220px]');
+        } else {
+          cctvWall.classList.add('grid-cols-1', 'md:grid-cols-2', 'xl:grid-cols-3');
+          el.dropZone.classList.remove('min-h-[380px]');
+          el.dropZone.classList.add('min-h-[220px]');
+        }
+      }
 
-      function initMultiCamGrid() {
-        if (multiCam.initialized || !multiCamGrid) return;
-        multiCam.initialized = true;
-        multiCamGrid.innerHTML = '';
-        for (let i = 0; i < 4; i++) {
-          const camId = 'CAM-0' + (i + 1);
-          const tileEl = document.createElement('div');
-          tileEl.className = 'relative flex aspect-video flex-col overflow-hidden rounded-xl border border-zinc-800/90 bg-zinc-950/90 shadow-lg transition-all';
-          tileEl.innerHTML =
-            '<video playsinline muted autoplay crossorigin="anonymous" class="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0"></video>' +
-            '<input type="file" accept="video/*" class="hidden">' +
-            '<canvas class="hidden h-full w-full object-contain bg-black"></canvas>' +
-            '<div class="pointer-events-none absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[10px] text-zinc-200 ring-1 ring-white/10 backdrop-blur-sm">' +
-              '<span data-role="dot" class="h-1.5 w-1.5 rounded-full bg-zinc-500"></span>' +
-              '<span data-role="label" class="font-semibold">' + camId + ' · STANDBY</span>' +
-            '</div>' +
-            '<div data-role="hud" class="pointer-events-none absolute top-2 right-2 z-10 hidden items-center gap-1.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[10px] text-zinc-200 ring-1 ring-white/10 backdrop-blur-sm">' +
+      function getNextAvailableCamNumber() {
+        const used = new Set(extraCams.tiles.map((t) => t.camNum));
+        for (let n = 2; n <= MAX_CAMERAS; n++) {
+          if (!used.has(n)) return n;
+        }
+        return extraCams.nextSlotNum++;
+      }
+
+      function addExtraCameraTile() {
+        if (1 + extraCams.tiles.length >= MAX_CAMERAS) {
+          showToast('เปิดกล้องครบสูงสุด 6 กล้องแล้วครับ', 'warn');
+          return;
+        }
+        const camNum = getNextAvailableCamNumber();
+        const camId = 'CAM-0' + camNum;
+        const tileEl = document.createElement('div');
+        tileEl.className = 'cam-tile-enter relative flex min-h-[220px] aspect-video flex-col overflow-hidden rounded-xl border border-zinc-800/90 bg-zinc-950/90 shadow-lg transition-all';
+        tileEl.innerHTML =
+          '<div data-role="radar" class="radar-beam hidden z-10"></div>' +
+          '<video playsinline muted autoplay crossorigin="anonymous" class="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0"></video>' +
+          '<input type="file" accept="video/*" class="hidden">' +
+          '<canvas class="hidden h-full w-full object-contain bg-black"></canvas>' +
+          '<div class="pointer-events-none absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[10px] text-zinc-200 ring-1 ring-white/10 backdrop-blur-sm">' +
+            '<span data-role="dot" class="h-1.5 w-1.5 rounded-full bg-zinc-500"></span>' +
+            '<span data-role="label" class="font-semibold">' + camId + ' · STANDBY</span>' +
+          '</div>' +
+          '<div class="absolute top-2 right-2 z-20 flex items-center gap-1">' +
+            '<div data-role="hud" class="pointer-events-none hidden items-center gap-1.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[10px] text-zinc-200 ring-1 ring-white/10 backdrop-blur-sm">' +
               '<span data-role="counts">0 / 0</span>' +
               '<span class="text-zinc-500">·</span>' +
               '<span data-role="ms">— ms</span>' +
             '</div>' +
-            '<div data-role="controls" class="absolute bottom-2 right-2 z-20 hidden items-center gap-1">' +
-              '<button type="button" data-action="snap" class="rounded-md bg-black/75 px-2 py-1 text-[10px] font-medium text-emerald-300 ring-1 ring-white/15 hover:bg-emerald-500/25 transition" title="บันทึกภาพจอนี้">ถ่ายภาพ</button>' +
-              '<button type="button" data-action="stop" class="rounded-md bg-rose-500/85 px-2 py-1 text-[10px] font-medium text-white hover:bg-rose-500 transition" title="หยุดกล้องนี้">หยุด</button>' +
+            '<button type="button" data-action="remove" class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-black/75 text-zinc-400 ring-1 ring-white/10 hover:bg-rose-500/80 hover:text-white" title="ปิดจอกล้องนี้">' +
+              '<i data-lucide="x" class="h-3.5 w-3.5"></i>' +
+            '</button>' +
+          '</div>' +
+          '<div data-role="alert-chip" class="pointer-events-none absolute bottom-2 left-2 z-20 hidden items-center gap-1 rounded-full border border-rose-500/60 bg-rose-950/90 px-2.5 py-0.5 text-[10px] font-semibold text-rose-200 shadow-lg backdrop-blur">' +
+            '<span>⚠ ไม่ใส่หมวก!</span>' +
+          '</div>' +
+          '<div data-role="controls" class="absolute bottom-2 right-2 z-20 hidden items-center gap-1">' +
+            '<button type="button" data-action="refresh-hls" class="hidden rounded-md bg-black/75 px-2 py-1 text-[10px] font-medium text-cyan-300 ring-1 ring-white/15 hover:bg-cyan-500/25" title="รีเฟรชสตรีม">รีเฟรช</button>' +
+            '<button type="button" data-action="snap" class="rounded-md bg-black/75 px-2 py-1 text-[10px] font-medium text-emerald-300 ring-1 ring-white/15 hover:bg-emerald-500/25" title="บันทึกภาพจอนี้">ถ่ายภาพ</button>' +
+            '<button type="button" data-action="stop" class="rounded-md bg-rose-500/85 px-2 py-1 text-[10px] font-medium text-white hover:bg-rose-500" title="หยุดกล้องนี้">หยุด</button>' +
+          '</div>' +
+          '<div data-role="empty" class="z-10 flex flex-1 flex-col items-center justify-center p-3 text-center">' +
+            '<p class="font-mono text-xs font-semibold text-zinc-200">' + camId + '</p>' +
+            '<p class="mt-0.5 text-[11px] text-zinc-500">เลือกแหล่งภาพสดสำหรับจอนี้</p>' +
+            '<div class="mt-2.5 flex flex-wrap justify-center gap-1.5">' +
+              '<button type="button" data-action="hls-toggle" class="rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20">.m3u8</button>' +
+              '<button type="button" data-action="screen" class="rounded-lg border border-cyan-500/40 bg-cyan-500/12 px-2.5 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20">จับแท็บ/จอ</button>' +
+              '<button type="button" data-action="clip" class="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-800">คลิป</button>' +
+              '<button type="button" data-action="cam" class="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-800">กล้อง</button>' +
             '</div>' +
-            '<div data-role="empty" class="z-10 flex flex-1 flex-col items-center justify-center p-3 text-center">' +
-              '<p class="font-mono text-xs font-semibold text-zinc-300">' + camId + '</p>' +
-              '<p class="mt-0.5 text-[11px] text-zinc-500">เลือกแหล่งภาพสดสำหรับจอนี้</p>' +
-              '<div class="mt-2.5 flex flex-wrap justify-center gap-1.5">' +
-                '<button type="button" data-action="hls-toggle" class="rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20 transition">.m3u8</button>' +
-                '<button type="button" data-action="screen" class="rounded-lg border border-cyan-500/40 bg-cyan-500/12 px-2.5 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20 transition">จับแท็บ/จอ</button>' +
-                '<button type="button" data-action="clip" class="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-800 transition">คลิป</button>' +
-                '<button type="button" data-action="cam" class="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-800 transition">กล้อง</button>' +
-              '</div>' +
-              '<div data-role="hls-box" class="mt-2.5 hidden w-full max-w-[300px] items-center gap-1">' +
-                '<input data-role="hls-input" type="url" placeholder="วางลิงก์ .m3u8..." class="min-w-0 flex-1 rounded-md border border-zinc-700 bg-black/60 px-2 py-1 text-[11px] text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none">' +
-                '<button type="button" data-action="hls-go" class="rounded-md bg-emerald-500 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-emerald-400 transition">เชื่อม</button>' +
-              '</div>' +
-            '</div>';
+            '<div data-role="hls-box" class="mt-2.5 hidden w-full max-w-[300px] items-center gap-1">' +
+              '<input data-role="hls-input" type="url" placeholder="วางลิงก์ .m3u8..." class="min-w-0 flex-1 rounded-md border border-zinc-700 bg-black/60 px-2 py-1 text-[11px] text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none">' +
+              '<button type="button" data-action="hls-go" class="rounded-md bg-emerald-500 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-emerald-400">เชื่อม</button>' +
+            '</div>' +
+          '</div>';
 
-          multiCamGrid.appendChild(tileEl);
+        cctvWall.appendChild(tileEl);
+        const canvas = tileEl.querySelector('canvas');
+        const tile = {
+          camNum,
+          id: camId,
+          root: tileEl,
+          radar: tileEl.querySelector('[data-role="radar"]'),
+          video: tileEl.querySelector('video'),
+          fileInput: tileEl.querySelector('input[type="file"]'),
+          canvas,
+          ctx: canvas.getContext('2d'),
+          workCanvas: document.createElement('canvas'),
+          workCtx: null,
+          dot: tileEl.querySelector('[data-role="dot"]'),
+          label: tileEl.querySelector('[data-role="label"]'),
+          hud: tileEl.querySelector('[data-role="hud"]'),
+          countsEl: tileEl.querySelector('[data-role="counts"]'),
+          msEl: tileEl.querySelector('[data-role="ms"]'),
+          alertChip: tileEl.querySelector('[data-role="alert-chip"]'),
+          controls: tileEl.querySelector('[data-role="controls"]'),
+          btnRefreshHls: tileEl.querySelector('[data-action="refresh-hls"]'),
+          empty: tileEl.querySelector('[data-role="empty"]'),
+          hlsBox: tileEl.querySelector('[data-role="hls-box"]'),
+          hlsInput: tileEl.querySelector('[data-role="hls-input"]'),
+          tracker: createStickyTracker(),
+          active: false,
+          kind: 'idle',
+          hlsUrl: '',
+          stream: null,
+          hls: null,
+          objectUrl: null,
+          rafId: null,
+          watchdogId: null,
+          connectTimer: null,
+          retryTimer: null,
+          lastTime: -1,
+          stallCount: 0,
+          latestDets: [],
+          helmet: 0,
+          noHelmet: 0,
+          prevNoHelmet: 0,
+          lastSavedAt: 0
+        };
+        tile.workCtx = tile.workCanvas.getContext('2d');
 
-          const canvas = tileEl.querySelector('canvas');
-          const tile = {
-            index: i,
-            id: camId,
-            root: tileEl,
-            video: tileEl.querySelector('video'),
-            fileInput: tileEl.querySelector('input[type="file"]'),
-            canvas,
-            ctx: canvas.getContext('2d'),
-            workCanvas: document.createElement('canvas'),
-            workCtx: null,
-            dot: tileEl.querySelector('[data-role="dot"]'),
-            label: tileEl.querySelector('[data-role="label"]'),
-            hud: tileEl.querySelector('[data-role="hud"]'),
-            countsEl: tileEl.querySelector('[data-role="counts"]'),
-            msEl: tileEl.querySelector('[data-role="ms"]'),
-            controls: tileEl.querySelector('[data-role="controls"]'),
-            empty: tileEl.querySelector('[data-role="empty"]'),
-            hlsBox: tileEl.querySelector('[data-role="hls-box"]'),
-            hlsInput: tileEl.querySelector('[data-role="hls-input"]'),
-            tracker: createStickyTracker(),
-            active: false,
-            kind: 'idle', // 'hls' | 'screen' | 'clip' | 'cam'
-            stream: null,
-            hls: null,
-            objectUrl: null,
-            rafId: null,
-            watchdogId: null,
-            lastTime: -1,
-            stallCount: 0,
-            latestDets: [],
-            helmet: 0,
-            noHelmet: 0,
-            lastSavedAt: 0
-          };
-          tile.workCtx = tile.workCanvas.getContext('2d');
+        tileEl.querySelector('[data-action="hls-toggle"]').addEventListener('click', () => {
+          tile.hlsBox.classList.toggle('hidden');
+          tile.hlsBox.classList.toggle('flex');
+          if (!tile.hlsBox.classList.contains('hidden')) tile.hlsInput.focus();
+        });
+        tileEl.querySelector('[data-action="hls-go"]').addEventListener('click', () => startTileHls(tile, tile.hlsInput.value));
+        tile.hlsInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') startTileHls(tile, tile.hlsInput.value); });
+        tileEl.querySelector('[data-action="screen"]').addEventListener('click', () => startTileScreen(tile));
+        tileEl.querySelector('[data-action="clip"]').addEventListener('click', () => tile.fileInput.click());
+        tile.fileInput.addEventListener('change', (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (f) startTileClip(tile, f);
+          e.target.value = '';
+        });
+        tileEl.querySelector('[data-action="cam"]').addEventListener('click', () => startTileWebcam(tile));
+        tileEl.querySelector('[data-action="stop"]').addEventListener('click', () => stopTile(tile));
+        tile.btnRefreshHls.addEventListener('click', () => {
+          if (tile.hlsUrl) startTileHls(tile, tile.hlsUrl);
+        });
+        tileEl.querySelector('[data-action="snap"]').addEventListener('click', () => {
+          if (!tile.active || !tile.canvas.width) return;
+          saveSnapshotRecord(tile.helmet, tile.noHelmet, tile.canvas, null, tile.id + ' · ' + tile.kind.toUpperCase());
+          showToast('บันทึกภาพจาก ' + tile.id + ' แล้ว', 'success');
+        });
+        tileEl.querySelector('[data-action="remove"]').addEventListener('click', () => removeExtraCameraTile(tile));
 
-          tileEl.querySelector('[data-action="hls-toggle"]').addEventListener('click', () => {
-            tile.hlsBox.classList.toggle('hidden');
-            tile.hlsBox.classList.toggle('flex');
-            if (!tile.hlsBox.classList.contains('hidden')) tile.hlsInput.focus();
-          });
-          tileEl.querySelector('[data-action="hls-go"]').addEventListener('click', () => startTileHls(tile, tile.hlsInput.value));
-          tile.hlsInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') startTileHls(tile, tile.hlsInput.value); });
-          tileEl.querySelector('[data-action="screen"]').addEventListener('click', () => startTileScreen(tile));
-          tileEl.querySelector('[data-action="clip"]').addEventListener('click', () => tile.fileInput.click());
-          tile.fileInput.addEventListener('change', (e) => {
-            const f = e.target.files && e.target.files[0];
-            if (f) startTileClip(tile, f);
-            e.target.value = '';
-          });
-          tileEl.querySelector('[data-action="cam"]').addEventListener('click', () => startTileWebcam(tile));
-          tileEl.querySelector('[data-action="stop"]').addEventListener('click', () => stopTile(tile));
-          tileEl.querySelector('[data-action="snap"]').addEventListener('click', () => {
-            if (!tile.active || !tile.canvas.width) return;
-            saveSnapshotRecord(tile.helmet, tile.noHelmet, tile.canvas, null, tile.id + ' · ' + tile.kind.toUpperCase());
-            showToast('บันทึกภาพจาก ' + tile.id + ' แล้ว', 'success');
-          });
+        extraCams.tiles.push(tile);
+        updateWallGridLayout();
+        refreshIcons();
+        showToast('เพิ่มจอกล้อง ' + camId + ' แล้ว (' + (1 + extraCams.tiles.length) + '/' + MAX_CAMERAS + ')', 'success');
+      }
 
-          multiCam.tiles.push(tile);
-        }
+      function removeExtraCameraTile(tile) {
+        stopTile(tile);
+        tile.root.classList.remove('cam-tile-enter');
+        tile.root.classList.add('cam-tile-exit');
+        extraCams.tiles = extraCams.tiles.filter((t) => t !== tile);
+        setTimeout(() => {
+          tile.root.remove();
+          updateWallGridLayout();
+        }, 210);
       }
 
       function stopTile(tile) {
@@ -3141,32 +3283,36 @@
         tile.latestDets = [];
         tile.helmet = 0;
         tile.noHelmet = 0;
+        tile.prevNoHelmet = 0;
         tile.tracker.reset();
         if (tile.rafId) { cancelAnimationFrame(tile.rafId); tile.rafId = null; }
         if (tile.watchdogId) { clearInterval(tile.watchdogId); tile.watchdogId = null; }
-        if (tile.hls) { try { tile.hls.destroy(); } catch (_) {} tile.hls = null; }
+        if (tile.connectTimer) { clearTimeout(tile.connectTimer); tile.connectTimer = null; }
+        if (tile.retryTimer) { clearTimeout(tile.retryTimer); tile.retryTimer = null; }
+        if (tile.hls) {
+          try { tile.hls.detachMedia(); } catch (_) {}
+          try { tile.hls.destroy(); } catch (_) {}
+          tile.hls = null;
+        }
         if (tile.stream) { tile.stream.getTracks().forEach((t) => t.stop()); tile.stream = null; }
         if (tile.objectUrl) { URL.revokeObjectURL(tile.objectUrl); tile.objectUrl = null; }
         tile.video.pause();
         tile.video.srcObject = null;
         tile.video.removeAttribute('src');
         tile.video.load();
+        tile.radar.classList.add('hidden');
         tile.canvas.classList.add('hidden');
         tile.hud.classList.add('hidden');
         tile.hud.classList.remove('flex');
+        tile.alertChip.classList.add('hidden');
+        tile.alertChip.classList.remove('flex');
         tile.controls.classList.add('hidden');
         tile.controls.classList.remove('flex');
+        tile.btnRefreshHls.classList.add('hidden');
         tile.empty.classList.remove('hidden');
         tile.dot.className = 'h-1.5 w-1.5 rounded-full bg-zinc-500';
         tile.label.textContent = tile.id + ' · STANDBY';
-        tile.root.classList.remove('border-rose-500/70', 'ring-1', 'ring-rose-500/40');
-        updateMultiCamSummary();
-      }
-
-      function stopAllMultiCam() {
-        multiCam.tiles.forEach((t) => stopTile(t));
-        if (multiCam.aiTimer) { clearTimeout(multiCam.aiTimer); multiCam.aiTimer = null; }
-        multiCam.aiBusy = false;
+        tile.root.classList.remove('border-rose-500/80', 'ring-2', 'ring-rose-500/40', 'border-emerald-500/50');
       }
 
       function activateTileUI(tile, modeTag, dotCls) {
@@ -3177,6 +3323,7 @@
         tile.hud.classList.add('flex');
         tile.controls.classList.remove('hidden');
         tile.controls.classList.add('flex');
+        tile.btnRefreshHls.classList.toggle('hidden', tile.kind !== 'hls');
         tile.dot.className = 'h-1.5 w-1.5 rounded-full ' + dotCls;
         tile.label.textContent = tile.id + ' · ' + modeTag;
 
@@ -3196,7 +3343,7 @@
           tile.rafId = requestAnimationFrame(renderLoop);
         };
         tile.rafId = requestAnimationFrame(renderLoop);
-        scheduleMultiCamAi();
+        scheduleExtraCamAi();
       }
 
       function startTileHls(tile, rawUrl) {
@@ -3204,76 +3351,103 @@
         if (!url) { showToast('กรุณาวางลิงก์ .m3u8 ก่อนเชื่อมต่อ', 'warn'); return; }
         stopTile(tile);
         tile.kind = 'hls';
+        tile.hlsUrl = url;
         tile.video.crossOrigin = 'anonymous';
         tile.video.muted = true;
         tile.video.playsInline = true;
         tile.lastTime = -1;
         tile.stallCount = 0;
 
-        let tileLastEndSN = -1;
-        let tileStaleTicks = 0;
+        let tileRetryAttempt = 0;
         let tileReconnecting = false;
 
+        const cleanTileVideo = () => {
+          if (tile.hls) {
+            try { tile.hls.detachMedia(); } catch (_) {}
+            try { tile.hls.destroy(); } catch (_) {}
+            tile.hls = null;
+          }
+          try {
+            tile.video.pause();
+            tile.video.removeAttribute('src');
+            tile.video.load();
+          } catch (_) {}
+        };
+
+        const scheduleTileReconnect = (delayMs) => {
+          if (!tile.active || tile.kind !== 'hls') return;
+          if (tile.connectTimer) { clearTimeout(tile.connectTimer); tile.connectTimer = null; }
+          if (tile.retryTimer) { clearTimeout(tile.retryTimer); tile.retryTimer = null; }
+          tileReconnecting = true;
+          tileRetryAttempt++;
+          tile.stallCount = 0;
+          tile.lastTime = -1;
+          tile.radar.classList.remove('hidden');
+          tile.label.textContent = tile.id + ' · RECONNECTING (' + tileRetryAttempt + ')...';
+          cleanTileVideo();
+          const wait = delayMs || Math.min(6000, 1500 + tileRetryAttempt * 1000);
+          tile.retryTimer = setTimeout(() => {
+            tile.retryTimer = null;
+            if (tile.active && tile.kind === 'hls') mountTileHls();
+          }, wait);
+        };
+
         const mountTileHls = () => {
-          if (!tile.active && tile.kind !== 'hls') return;
-          if (tile.hls) { try { tile.hls.destroy(); } catch (_) {} tile.hls = null; }
+          if (tile.kind !== 'hls') return;
+          cleanTileVideo();
+          tile.radar.classList.remove('hidden');
           const hls = new window.Hls({
             enableWorker: true,
             lowLatencyMode: false,
-            liveSyncDurationCount: 2,
-            liveMaxLatencyDurationCount: 5,
-            maxLiveSyncPlaybackRate: 1.25,
+            liveSyncDurationCount: 3,
+            liveMaxLatencyDurationCount: 10,
+            maxLiveSyncPlaybackRate: 1.2,
             backBufferLength: 0,
-            maxBufferLength: 10,
-            maxMaxBufferLength: 20,
-            maxBufferHole: 1.0
+            maxBufferLength: 30,
+            maxMaxBufferLength: 60,
+            maxBufferHole: 1.5,
+            nudgeMaxRetry: 10,
+            fragLoadingTimeOut: 20000,
+            manifestLoadingTimeOut: 15000,
+            levelLoadingTimeOut: 15000,
+            fragLoadingMaxRetry: 6,
+            manifestLoadingMaxRetry: 6,
+            levelLoadingMaxRetry: 6
           });
           tile.hls = hls;
-          tileLastEndSN = -1;
-          tileStaleTicks = 0;
-          hls.loadSource(url);
+
+          if (tile.connectTimer) clearTimeout(tile.connectTimer);
+          tile.connectTimer = setTimeout(() => {
+            if (tile.hls === hls && tileReconnecting && tile.active && tile.kind === 'hls') {
+              scheduleTileReconnect(2500);
+            }
+          }, 9000);
+
           hls.attachMedia(tile.video);
+          hls.on(window.Hls.Events.MEDIA_ATTACHED, () => {
+            if (tile.hls === hls) hls.loadSource(url);
+          });
           hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+            if (tile.connectTimer) { clearTimeout(tile.connectTimer); tile.connectTimer = null; }
             tileReconnecting = false;
+            tileRetryAttempt = 0;
+            tile.stallCount = 0;
+            tile.lastTime = -1;
+            tile.radar.classList.add('hidden');
             tile.video.play().catch(() => {});
             tile.label.textContent = tile.id + ' · HLS LIVE';
           });
-          hls.on(window.Hls.Events.LEVEL_UPDATED, (_, data) => {
-            if (!data || !data.details || !data.details.live) return;
-            const endSN = data.details.endSN;
-            if (endSN === tileLastEndSN) {
-              tileStaleTicks++;
-              if (tileStaleTicks >= 3 && !tileReconnecting) {
-                tileStaleTicks = 0;
-                reconnectTileHls();
-              }
-            } else {
-              tileLastEndSN = endSN;
-              tileStaleTicks = 0;
-            }
-          });
           hls.on(window.Hls.Events.ERROR, (_, data) => {
-            if (!data || !data.fatal) return;
+            if (!data || !data.fatal || tile.hls !== hls) return;
             if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
-              hls.recoverMediaError();
-              tile.video.play().catch(() => {});
+              try { hls.recoverMediaError(); tile.video.play().catch(() => {}); } catch (_) { scheduleTileReconnect(2000); }
             } else {
-              reconnectTileHls();
+              scheduleTileReconnect(2000);
             }
           });
         };
 
-        const reconnectTileHls = () => {
-          if (tileReconnecting || tile.kind !== 'hls') return;
-          tileReconnecting = true;
-          tile.stallCount = 0;
-          tile.lastTime = -1;
-          tile.label.textContent = tile.id + ' · RECONNECTING...';
-          setTimeout(() => {
-            if (tile.active && tile.kind === 'hls') mountTileHls();
-          }, 900);
-        };
-
+        activateTileUI(tile, 'CONNECTING...', 'bg-emerald-400 animate-pulse');
         if (window.Hls && window.Hls.isSupported()) {
           mountTileHls();
         } else if (tile.video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -3281,6 +3455,7 @@
           tile.video.play().catch(() => {});
         } else {
           showToast('เบราว์เซอร์ไม่รองรับ HLS (.m3u8)', 'error');
+          stopTile(tile);
           return;
         }
 
@@ -3289,28 +3464,25 @@
           if (tile.video.paused && tile.video.readyState >= 2) tile.video.play().catch(() => {});
           const ct = tile.video.currentTime;
           if (tile.video.ended || (tile.lastTime > 0 && ct < tile.lastTime - 0.5)) {
-            reconnectTileHls();
+            scheduleTileReconnect(1200);
             return;
           }
           if (Math.abs(ct - tile.lastTime) < 0.05) {
             tile.stallCount++;
-            if (tile.stallCount === 1 && tile.hls) {
+            if (tile.stallCount === 3 && tile.hls) {
               try {
                 const livePos = tile.hls.liveSyncPosition;
                 if (livePos && Number.isFinite(livePos) && livePos > ct + 1.5) tile.video.currentTime = livePos;
                 tile.video.play().catch(() => {});
               } catch (_) {}
-            } else if (tile.stallCount >= 2) {
-              reconnectTileHls();
+            } else if (tile.stallCount >= 6) {
+              scheduleTileReconnect(1500);
             }
           } else {
             tile.lastTime = ct;
             tile.stallCount = 0;
           }
         }, 3000);
-
-        activateTileUI(tile, 'HLS LIVE', 'bg-emerald-400 animate-pulse');
-        showToast('เชื่อมต่อ ' + tile.id + ' (HLS) แล้ว', 'success');
       }
 
       async function startTileScreen(tile) {
@@ -3355,37 +3527,18 @@
         }
       }
 
-      function updateMultiCamSummary() {
-        if (multiCam.mode !== 'quad') return;
-        let totalH = 0, totalN = 0, activeCount = 0;
-        multiCam.tiles.forEach((t) => {
-          if (t.active) {
-            activeCount++;
-            totalH += t.helmet;
-            totalN += t.noHelmet;
-          }
-        });
-        el.kpiHelmetLive.textContent = '4 จอสด: ' + totalH + ' คน';
-        el.kpiNoHelmetLive.textContent = '4 จอสด: ' + totalN + ' คน';
-        el.lastFrameInfo.textContent = 'โหมด 4 จอ CCTV (' + activeCount + '/4 ทำงาน) · ใส่หมวก ' + totalH + ' คน · ไม่ใส่หมวก ' + totalN + ' คน';
+      function scheduleExtraCamAi() {
+        if (extraCams.aiTimer || extraCams.aiBusy) return;
+        extraCams.aiTimer = setTimeout(runExtraCamAiStep, 40);
       }
 
-      function scheduleMultiCamAi() {
-        if (multiCam.mode !== 'quad' || multiCam.aiTimer || multiCam.aiBusy) return;
-        multiCam.aiTimer = setTimeout(runMultiCamAiStep, 35);
-      }
-
-      async function runMultiCamAiStep() {
-        multiCam.aiTimer = null;
-        if (multiCam.mode !== 'quad') return;
-        const activeTiles = multiCam.tiles.filter((t) => t.active && t.video.readyState >= 2 && t.video.videoWidth > 0);
-        if (!activeTiles.length) {
-          multiCam.aiTimer = setTimeout(runMultiCamAiStep, 250);
-          return;
-        }
-        multiCam.aiBusy = true;
-        const tile = activeTiles[multiCam.rrIndex % activeTiles.length];
-        multiCam.rrIndex = (multiCam.rrIndex + 1) % activeTiles.length;
+      async function runExtraCamAiStep() {
+        extraCams.aiTimer = null;
+        const activeTiles = extraCams.tiles.filter((t) => t.active && t.video.readyState >= 2 && t.video.videoWidth > 0);
+        if (!activeTiles.length) return;
+        extraCams.aiBusy = true;
+        const tile = activeTiles[extraCams.rrIndex % activeTiles.length];
+        extraCams.rrIndex = (extraCams.rrIndex + 1) % activeTiles.length;
 
         try {
           const vw = tile.video.videoWidth, vh = tile.video.videoHeight;
@@ -3426,11 +3579,26 @@
           tile.countsEl.textContent = 'ใส่ ' + hCnt + ' · ไม่ใส่ ' + nCnt;
           tile.msEl.textContent = ms + ' ms';
 
+          // Reaction Animations on violation vs safe
           if (nCnt > 0) {
-            tile.root.classList.add('border-rose-500/70', 'ring-1', 'ring-rose-500/40');
+            tile.root.classList.remove('border-emerald-500/50');
+            tile.root.classList.add('border-rose-500/80', 'ring-2', 'ring-rose-500/40');
+            if (tile.prevNoHelmet === 0) {
+              tile.root.classList.remove('cam-alert-shake');
+              void tile.root.offsetWidth;
+              tile.root.classList.add('cam-alert-shake');
+              tile.alertChip.classList.remove('hidden', 'badge-pop');
+              void tile.alertChip.offsetWidth;
+              tile.alertChip.classList.add('flex', 'badge-pop');
+            }
           } else {
-            tile.root.classList.remove('border-rose-500/70', 'ring-1', 'ring-rose-500/40');
+            tile.root.classList.remove('border-rose-500/80', 'ring-2', 'ring-rose-500/40');
+            tile.alertChip.classList.add('hidden');
+            tile.alertChip.classList.remove('flex');
+            if (hCnt > 0) tile.root.classList.add('border-emerald-500/50');
+            else tile.root.classList.remove('border-emerald-500/50');
           }
+          tile.prevNoHelmet = nCnt;
 
           const now = Date.now();
           const shouldAutoSave = state.autoSave && (now - tile.lastSavedAt >= state.cooldownSec * 1000) &&
@@ -3439,47 +3607,17 @@
             saveSnapshotRecord(hCnt, nCnt, tile.workCanvas, tracked, tile.id + ' · ' + tile.kind.toUpperCase());
             tile.lastSavedAt = now;
           }
-          updateMultiCamSummary();
         } catch (_) {
         } finally {
-          multiCam.aiBusy = false;
-          if (multiCam.mode === 'quad') {
-            multiCam.aiTimer = setTimeout(runMultiCamAiStep, 35);
+          extraCams.aiBusy = false;
+          if (extraCams.tiles.some((t) => t.active)) {
+            extraCams.aiTimer = setTimeout(runExtraCamAiStep, 40);
           }
         }
       }
 
-      function setMonitorLayout(mode) {
-        if (mode === multiCam.mode) return;
-        multiCam.mode = mode;
-        if (mode === 'quad') {
-          // Stop single-screen feeds cleanly
-          stopHlsStream(true);
-          if (state.isWebcamRunning) stopWebcam(true);
-          if (state.isVideoRunning) stopUploadedVideo(true);
-          initMultiCamGrid();
-          el.dropZone.classList.add('hidden');
-          multiCamGrid.classList.remove('hidden');
-          multiCamGrid.classList.add('grid');
-          btnLayoutQuad.className = 'inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-1 text-[11px] font-medium text-emerald-300 transition';
-          btnLayoutSingle.className = 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium t-sec hover:t-text transition';
-          updateMultiCamSummary();
-          scheduleMultiCamAi();
-          showToast('สลับเป็นโหมด CCTV 4 จอพร้อมกัน (2×2)', 'info');
-        } else {
-          stopAllMultiCam();
-          multiCamGrid.classList.add('hidden');
-          multiCamGrid.classList.remove('grid');
-          el.dropZone.classList.remove('hidden');
-          btnLayoutSingle.className = 'inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-1 text-[11px] font-medium text-emerald-300 transition';
-          btnLayoutQuad.className = 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium t-sec hover:t-text transition';
-          showToast('สลับกลับเป็นโหมด 1 จอหลัก', 'info');
-        }
-        refreshIcons();
-      }
-
-      if (btnLayoutSingle) btnLayoutSingle.addEventListener('click', () => setMonitorLayout('single'));
-      if (btnLayoutQuad) btnLayoutQuad.addEventListener('click', () => setMonitorLayout('quad'));
+      if (btnAddCamera) btnAddCamera.addEventListener('click', addExtraCameraTile);
+      updateWallGridLayout();
 
       window.addEventListener('load', async () => {
         try {
