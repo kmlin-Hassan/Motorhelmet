@@ -881,6 +881,7 @@
                     <select id="onnxSizeSelect" class="w-full rounded-lg border t-border bg-transparent px-2.5 py-2 text-xs t-text focus:outline-none">
                       <option value="320" class="bg-zinc-900">320 × 320</option>
                       <option value="640" selected class="bg-zinc-900">640 × 640</option>
+                      <option value="960" class="bg-zinc-900">960 × 960 (V4 มุมสูง)</option>
                     </select>
                   </div>
                   <div>
@@ -949,6 +950,11 @@
                   <span>จับเฉพาะคนขี่มอเตอร์ไซค์ (กรองคนเดินถนนออก)</span>
                   <input id="toggleOnlyMotorcycle" type="checkbox" class="h-4 w-4 rounded accent-emerald-500">
                 </label>
+
+                <label class="t-subtle flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs t-text">
+                  <span>โหมดกล้องมุมสูง (SAHI 2×2 ซูมย่อย + ตัดกรอบรถ/ป้ายทะเบียน)</span>
+                  <input id="toggleSahiHighAngle" type="checkbox" class="h-4 w-4 rounded accent-emerald-500">
+                </label>
               </div>
             </div>
           </div>
@@ -1015,6 +1021,7 @@
         onnxSession: null,
         onnxModelName: '',
         onnxInputSize: 640,
+        sahiHighAngle: (localStorage.getItem('motohelmet_sahi_high') === '1'),
         onnxBackend: '',
         onnxInputBuf: null,
         cocoModel: null,
@@ -1165,6 +1172,7 @@
         toggleSaveOnlyViolation: document.getElementById('toggleSaveOnlyViolation'),
         toggleAudioAlert: document.getElementById('toggleAudioAlert'),
         toggleOnlyMotorcycle: document.getElementById('toggleOnlyMotorcycle'),
+        toggleSahiHighAngle: document.getElementById('toggleSahiHighAngle'),
         imageModal: document.getElementById('imageModal'),
         modalTitle: document.getElementById('modalTitle'),
         modalMeta: document.getElementById('modalMeta'),
@@ -1455,18 +1463,29 @@
         return kept;
       }
 
-      async function detectWithOnnx(sourceEl, srcW, srcH) {
-        if (!state.onnxSession) return [];
+      function filterBadHelmetShapes(dets, srcW, srcH) {
+        return (dets || []).filter((d) => {
+          if (d.w < 6 || d.h < 6) return false;
+          const ratio = d.w / d.h;
+          // ตัดกรอบสี่เหลี่ยมผืนผ้ายาวผิดรูป (เช่น ป้ายทะเบียน กระจกหลังรถ กันชน)
+          if (ratio > 1.85 || ratio < 0.42) return false;
+          // ในโหมดกล้องมุมสูง ตัดกรอบขนาดใหญ่ผิดปกติ (เช่น ตัวรถเมล์/รถบรรทุก/รถเก๋ง)
+          if (state.sahiHighAngle && (d.w > srcW * 0.18 || d.h > srcH * 0.24)) return false;
+          return true;
+        });
+      }
+
+      async function runOnnxCropPass(sourceEl, sx, sy, sw, sh, fullW, fullH) {
         const size = state.onnxInputSize;
         scratch.width = size;
         scratch.height = size;
         scratchCtx.fillStyle = '#727272';
         scratchCtx.fillRect(0, 0, size, size);
 
-        const scale = Math.min(size / srcW, size / srcH);
-        const nw = Math.round(srcW * scale), nh = Math.round(srcH * scale);
+        const scale = Math.min(size / sw, size / sh);
+        const nw = Math.round(sw * scale), nh = Math.round(sh * scale);
         const padX = Math.floor((size - nw) / 2), padY = Math.floor((size - nh) / 2);
-        scratchCtx.drawImage(sourceEl, padX, padY, nw, nh);
+        scratchCtx.drawImage(sourceEl, sx, sy, sw, sh, padX, padY, nw, nh);
 
         const imgData = scratchCtx.getImageData(0, 0, size, size).data;
         const area = size * size;
@@ -1507,14 +1526,14 @@
               const cy = transposed ? data[rows + i] : data[i * cols + 1];
               const bw = transposed ? data[2 * rows + i] : data[i * cols + 2];
               const bh = transposed ? data[3 * rows + i] : data[i * cols + 3];
-              const x = (cx - bw / 2 - padX) / scale;
-              const y = (cy - bh / 2 - padY) / scale;
+              const x = sx + (cx - bw / 2 - padX) / scale;
+              const y = sy + (cy - bh / 2 - padY) / scale;
               const w = bw / scale, h = bh / scale;
               const label = classNames[bestC] || ('class_' + bestC);
               raw.push({
                 x: Math.max(0, x), y: Math.max(0, y),
-                w: Math.max(0, Math.min(srcW - x, w)),
-                h: Math.max(0, Math.min(srcH - y, h)),
+                w: Math.max(0, Math.min(fullW - x, w)),
+                h: Math.max(0, Math.min(fullH - y, h)),
                 score: bestS, classId: bestC, label,
                 kind: classifyLabel(label)
               });
@@ -1523,7 +1542,30 @@
         }
         try { if (typeof tensor.dispose === 'function') tensor.dispose(); } catch (_) {}
         try { if (typeof output.dispose === 'function') output.dispose(); } catch (_) {}
-        return applyNMS(raw, state.iouThreshold);
+        return raw;
+      }
+
+      async function detectWithOnnx(sourceEl, srcW, srcH) {
+        if (!state.onnxSession) return [];
+        let allRaw = [];
+        if (state.sahiHighAngle && srcW >= 640 && srcH >= 360) {
+          // SAHI 2x2 Overlapping Zoom Tiling: ขยายหัวคนมุมสูงให้ใหญ่ขึ้น 2 เท่าก่อนเข้า AI
+          const tw = Math.round(srcW * 0.56);
+          const th = Math.round(srcH * 0.56);
+          const tiles = [
+            [0, 0, tw, th],
+            [srcW - tw, 0, tw, th],
+            [0, srcH - th, tw, th],
+            [srcW - tw, srcH - th, tw, th]
+          ];
+          for (const [sx, sy, sw, sh] of tiles) {
+            const part = await runOnnxCropPass(sourceEl, sx, sy, sw, sh, srcW, srcH);
+            if (part.length) allRaw.push(...part);
+          }
+        } else {
+          allRaw = await runOnnxCropPass(sourceEl, 0, 0, srcW, srcH, srcW, srcH);
+        }
+        return filterBadHelmetShapes(applyNMS(allRaw, state.iouThreshold), srcW, srcH);
       }
 
       function normalizeServerUrl(raw) {
@@ -2934,6 +2976,14 @@
         try { localStorage.setItem('motohelmet_only_moto', state.onlyMotorcycleRiders ? '1' : '0'); } catch (_) {}
         if (state.onlyMotorcycleRiders) ensureBikeFilterModel();
       });
+      if (el.toggleSahiHighAngle) {
+        el.toggleSahiHighAngle.checked = state.sahiHighAngle;
+        el.toggleSahiHighAngle.addEventListener('change', (e) => {
+          state.sahiHighAngle = e.target.checked;
+          try { localStorage.setItem('motohelmet_sahi_high', state.sahiHighAngle ? '1' : '0'); } catch (_) {}
+          showToast(state.sahiHighAngle ? 'เปิดโหมดกล้องมุมสูง (SAHI 2×2 ซูมย่อย) แล้ว' : 'ปิดโหมดกล้องมุมสูงแล้ว', 'info');
+        });
+      }
 
       document.querySelectorAll('.gallery-filter').forEach((btn) => {
         btn.addEventListener('click', () => {
