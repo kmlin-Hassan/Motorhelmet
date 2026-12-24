@@ -667,7 +667,7 @@
 
             <!-- Unified Dynamic CCTV Monitor Wall (1 to 6 Cameras) -->
             <div id="cctvWall" class="stage-bg grid flex-1 grid-cols-1 gap-2.5 p-2.5 transition-all">
-            <div id="dropZone" class="relative flex min-h-[380px] flex-1 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-950/90 p-3 sm:p-4 transition-all">
+            <div id="dropZone" class="relative flex w-full min-w-0 min-h-[380px] flex-1 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-950/90 p-3 sm:p-4 transition-all">
               <div id="cam1RadarBeam" class="radar-beam hidden z-10"></div>
               <div class="cctv-corner cctv-tl"></div>
               <div class="cctv-corner cctv-tr"></div>
@@ -677,7 +677,7 @@
               <video id="webcamVideo" playsinline muted autoplay class="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0"></video>
               <video id="uploadedVideo" playsinline muted class="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0"></video>
               <video id="hlsVideo" playsinline muted autoplay crossorigin="anonymous" class="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0"></video>
-              <canvas id="outputCanvas" class="hidden mx-auto h-auto max-h-[64vh] w-auto max-w-full rounded-lg shadow-2xl ring-1 ring-white/10"></canvas>
+              <canvas id="outputCanvas" class="hidden mx-auto h-full max-h-[64vh] w-full max-w-full object-contain rounded-lg shadow-2xl ring-1 ring-white/10"></canvas>
 
               <!-- CCTV Top-Left OSD (Channel + Live Clock) -->
               <div id="osdTopLeft" class="pointer-events-none absolute top-3.5 left-3.5 z-10 flex items-center gap-2 rounded-md bg-black/70 px-2.5 py-1 font-mono text-[11px] text-zinc-200 ring-1 ring-white/10 backdrop-blur-md">
@@ -3114,19 +3114,32 @@
           btnAddCamera.classList.toggle('cursor-not-allowed', total >= MAX_CAMERAS);
         }
         if (!cctvWall) return;
-        cctvWall.classList.remove('grid-cols-1', 'md:grid-cols-2', 'xl:grid-cols-3');
+        cctvWall.classList.remove('grid-cols-1', 'sm:grid-cols-2', 'md:grid-cols-2', 'xl:grid-cols-3');
+        const osdClock = document.getElementById('osdClock');
+        const osdTopLeft = document.getElementById('osdTopLeft');
+        const hudOverlay = document.getElementById('hudOverlay');
+
         if (total === 1) {
           cctvWall.classList.add('grid-cols-1');
-          el.dropZone.classList.add('min-h-[380px]');
-          el.dropZone.classList.remove('aspect-video', 'min-h-[220px]');
+          el.dropZone.classList.add('min-h-[380px]', 'p-3', 'sm:p-4');
+          el.dropZone.classList.remove('aspect-video', 'p-1');
+          if (osdClock) osdClock.classList.remove('hidden');
+          if (osdTopLeft) { osdTopLeft.classList.remove('top-2', 'left-2', 'text-[10px]', 'px-1.5', 'py-0.5'); osdTopLeft.classList.add('top-3.5', 'left-3.5', 'text-[11px]', 'px-2.5', 'py-1'); }
+          if (hudOverlay) { hudOverlay.classList.remove('top-2', 'right-2', 'text-[10px]', 'px-1.5', 'py-0.5'); hudOverlay.classList.add('top-3.5', 'right-3.5', 'text-[11px]', 'px-2.5', 'py-1'); }
         } else if (total <= 4) {
-          cctvWall.classList.add('grid-cols-1', 'md:grid-cols-2');
-          el.dropZone.classList.remove('min-h-[380px]');
-          el.dropZone.classList.add('min-h-[220px]');
+          cctvWall.classList.add('grid-cols-1', 'sm:grid-cols-2');
+          el.dropZone.classList.remove('min-h-[380px]', 'p-3', 'sm:p-4');
+          el.dropZone.classList.add('aspect-video', 'p-1');
+          if (osdClock) osdClock.classList.add('hidden');
+          if (osdTopLeft) { osdTopLeft.classList.remove('top-3.5', 'left-3.5', 'text-[11px]', 'px-2.5', 'py-1'); osdTopLeft.classList.add('top-2', 'left-2', 'text-[10px]', 'px-1.5', 'py-0.5'); }
+          if (hudOverlay) { hudOverlay.classList.remove('top-3.5', 'right-3.5', 'text-[11px]', 'px-2.5', 'py-1'); hudOverlay.classList.add('top-2', 'right-2', 'text-[10px]', 'px-1.5', 'py-0.5'); }
         } else {
-          cctvWall.classList.add('grid-cols-1', 'md:grid-cols-2', 'xl:grid-cols-3');
-          el.dropZone.classList.remove('min-h-[380px]');
-          el.dropZone.classList.add('min-h-[220px]');
+          cctvWall.classList.add('grid-cols-1', 'sm:grid-cols-2', 'xl:grid-cols-3');
+          el.dropZone.classList.remove('min-h-[380px]', 'p-3', 'sm:p-4');
+          el.dropZone.classList.add('aspect-video', 'p-1');
+          if (osdClock) osdClock.classList.add('hidden');
+          if (osdTopLeft) { osdTopLeft.classList.remove('top-3.5', 'left-3.5', 'text-[11px]', 'px-2.5', 'py-1'); osdTopLeft.classList.add('top-2', 'left-2', 'text-[10px]', 'px-1.5', 'py-0.5'); }
+          if (hudOverlay) { hudOverlay.classList.remove('top-3.5', 'right-3.5', 'text-[11px]', 'px-2.5', 'py-1'); hudOverlay.classList.add('top-2', 'right-2', 'text-[10px]', 'px-1.5', 'py-0.5'); }
         }
       }
 
@@ -3146,7 +3159,7 @@
         const camNum = getNextAvailableCamNumber();
         const camId = 'CAM-0' + camNum;
         const tileEl = document.createElement('div');
-        tileEl.className = 'cam-tile-enter relative flex min-h-[220px] aspect-video flex-col overflow-hidden rounded-xl border border-zinc-800/90 bg-zinc-950/90 shadow-lg transition-all';
+        tileEl.className = 'cam-tile-enter relative flex w-full min-w-0 aspect-video flex-col overflow-hidden rounded-xl border border-zinc-800/90 bg-zinc-950/90 shadow-lg transition-all';
         tileEl.innerHTML =
           '<div data-role="radar" class="radar-beam hidden z-10"></div>' +
           '<video playsinline muted autoplay crossorigin="anonymous" class="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0"></video>' +
@@ -3174,14 +3187,14 @@
             '<button type="button" data-action="snap" class="rounded-md bg-black/75 px-2 py-1 text-[10px] font-medium text-emerald-300 ring-1 ring-white/15 hover:bg-emerald-500/25" title="บันทึกภาพจอนี้">ถ่ายภาพ</button>' +
             '<button type="button" data-action="stop" class="rounded-md bg-rose-500/85 px-2 py-1 text-[10px] font-medium text-white hover:bg-rose-500" title="หยุดกล้องนี้">หยุด</button>' +
           '</div>' +
-          '<div data-role="empty" class="z-10 flex flex-1 flex-col items-center justify-center p-3 text-center">' +
-            '<p class="font-mono text-xs font-semibold text-zinc-200">' + camId + '</p>' +
-            '<p class="mt-0.5 text-[11px] text-zinc-500">เลือกแหล่งภาพสดสำหรับจอนี้</p>' +
-            '<div class="mt-2.5 flex flex-wrap justify-center gap-1.5">' +
-              '<button type="button" data-action="hls-toggle" class="rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20">.m3u8</button>' +
-              '<button type="button" data-action="screen" class="rounded-lg border border-cyan-500/40 bg-cyan-500/12 px-2.5 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20">จับแท็บ/จอ</button>' +
-              '<button type="button" data-action="clip" class="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-800">คลิป</button>' +
-              '<button type="button" data-action="cam" class="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-800">กล้อง</button>' +
+          '<div data-role="empty" class="z-10 flex w-full min-w-0 flex-1 flex-col items-center justify-center px-2 py-2 pt-7 text-center">' +
+            '<p class="font-mono text-[11px] font-semibold text-zinc-200">' + camId + '</p>' +
+            '<p class="mt-0.5 truncate max-w-full text-[10px] text-zinc-500">เลือกแหล่งภาพสด</p>' +
+            '<div class="mt-2 flex max-w-full flex-wrap justify-center gap-1">' +
+              '<button type="button" data-action="hls-toggle" class="rounded-md border border-emerald-500/40 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-medium text-emerald-300 hover:bg-emerald-500/20">.m3u8</button>' +
+              '<button type="button" data-action="screen" class="rounded-md border border-cyan-500/40 bg-cyan-500/12 px-2 py-0.5 text-[10px] font-medium text-cyan-300 hover:bg-cyan-500/20">จับจอ</button>' +
+              '<button type="button" data-action="clip" class="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-200 hover:bg-zinc-800">คลิป</button>' +
+              '<button type="button" data-action="cam" class="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-200 hover:bg-zinc-800">กล้อง</button>' +
             '</div>' +
             '<div data-role="hls-box" class="mt-2.5 hidden w-full max-w-[300px] items-center gap-1">' +
               '<input data-role="hls-input" type="url" placeholder="วางลิงก์ .m3u8..." class="min-w-0 flex-1 rounded-md border border-zinc-700 bg-black/60 px-2 py-1 text-[11px] text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none">' +
