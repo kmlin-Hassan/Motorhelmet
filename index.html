@@ -1560,26 +1560,177 @@
         }));
       }
 
-      // ---------- Drawing & Capture (Synchronized Freeze-Frame) ----------
-      function drawBoxesOnCtx(targetCtx, srcW, srcH, detections, scale) {
+      // ---------- Sticky Motion Tracker (ByteTrack-lite + 60 FPS Velocity Glide) ----------
+      const stickyTracker = {
+        nextId: 1,
+        tracks: [],
+        lastUpdateAt: 0,
+        reset() {
+          this.tracks = [];
+          this.nextId = 1;
+          this.lastUpdateAt = 0;
+        },
+        update(rawDets, srcW, srcH) {
+          const now = performance.now();
+          const dt = this.lastUpdateAt ? Math.min(0.45, Math.max(0.016, (now - this.lastUpdateAt) / 1000)) : 0.1;
+          this.lastUpdateAt = now;
+
+          this.tracks.forEach((tr) => {
+            tr.px = tr.x + tr.vx * dt;
+            tr.py = tr.y + tr.vy * dt;
+          });
+
+          const dets = (rawDets || []).filter((d) =>
+            (state.engine === 'onnx' || state.engine === 'server') ? (d.kind === 'helmet' || d.kind === 'no_helmet') : true
+          );
+
+          const pairs = [];
+          this.tracks.forEach((tr, ti) => {
+            const trCx = tr.px + tr.w / 2, trCy = tr.py + tr.h / 2;
+            const refSize = Math.max(28, Math.max(tr.w, tr.h));
+            dets.forEach((d, di) => {
+              const iou = computeIoU({ x: tr.px, y: tr.py, w: tr.w, h: tr.h }, d);
+              const dCx = d.x + d.w / 2, dCy = d.y + d.h / 2;
+              const dist = Math.hypot(dCx - trCx, dCy - trCy);
+              const maxDist = Math.max(refSize * 2.6, Math.min(srcW, srcH) * 0.14);
+              if (iou > 0.08 || dist < maxDist) {
+                const distSim = Math.max(0, 1 - dist / maxDist);
+                const sim = iou * 0.65 + distSim * 0.35;
+                pairs.push({ ti, di, sim });
+              }
+            });
+          });
+          pairs.sort((a, b) => b.sim - a.sim);
+
+          const matchedT = new Set();
+          const matchedD = new Set();
+          pairs.forEach(({ ti, di }) => {
+            if (matchedT.has(ti) || matchedD.has(di)) return;
+            matchedT.add(ti);
+            matchedD.add(di);
+            const tr = this.tracks[ti];
+            const d = dets[di];
+            const alpha = 0.65;
+            const prevX = tr.x, prevY = tr.y;
+            tr.x = tr.px * (1 - alpha) + d.x * alpha;
+            tr.y = tr.py * (1 - alpha) + d.y * alpha;
+            tr.w = tr.w * (1 - alpha) + d.w * alpha;
+            tr.h = tr.h * (1 - alpha) + d.h * alpha;
+            const instVx = (tr.x - prevX) / dt;
+            const instVy = (tr.y - prevY) / dt;
+            tr.vx = tr.vx * 0.45 + instVx * 0.55;
+            tr.vy = tr.vy * 0.45 + instVy * 0.55;
+            tr.score = tr.score * 0.4 + d.score * 0.6;
+            tr.missed = 0;
+            tr.hits++;
+            tr.updatedAt = now;
+            tr.votes.push(d.kind);
+            if (tr.votes.length > 5) tr.votes.shift();
+            let hVotes = 0, nVotes = 0;
+            tr.votes.forEach((v) => { if (v === 'helmet') hVotes++; else if (v === 'no_helmet') nVotes++; });
+            tr.kind = nVotes > hVotes ? 'no_helmet' : (hVotes > 0 ? 'helmet' : d.kind);
+            tr.label = d.label;
+            tr.trail.push({ x: tr.x + tr.w / 2, y: tr.y + tr.h / 2 });
+            if (tr.trail.length > 8) tr.trail.shift();
+          });
+
+          this.tracks.forEach((tr, ti) => {
+            if (!matchedT.has(ti)) {
+              tr.missed++;
+              tr.x = Math.max(0, Math.min(srcW - tr.w, tr.px));
+              tr.y = Math.max(0, Math.min(srcH - tr.h, tr.py));
+              tr.vx *= 0.80;
+              tr.vy *= 0.80;
+              tr.updatedAt = now;
+            }
+          });
+          this.tracks = this.tracks.filter((tr) => tr.missed <= 4);
+
+          dets.forEach((d, di) => {
+            if (matchedD.has(di)) return;
+            this.tracks.push({
+              id: this.nextId++,
+              x: d.x, y: d.y, w: d.w, h: d.h,
+              px: d.x, py: d.y, vx: 0, vy: 0,
+              score: d.score, kind: d.kind, label: d.label,
+              votes: [d.kind],
+              trail: [{ x: d.x + d.w / 2, y: d.y + d.h / 2 }],
+              missed: 0, hits: 1, updatedAt: now
+            });
+          });
+
+          return this.tracks.map((tr) => ({
+            id: tr.id, x: tr.x, y: tr.y, w: tr.w, h: tr.h,
+            vx: tr.vx, vy: tr.vy, score: tr.score,
+            kind: tr.kind, label: tr.label,
+            missed: tr.missed, updatedAt: tr.updatedAt, trail: tr.trail
+          }));
+        },
+        getLive(srcW, srcH) {
+          const now = performance.now();
+          return this.tracks.map((tr) => {
+            const dt = Math.min(0.22, Math.max(0, (now - tr.updatedAt) / 1000));
+            const gx = Math.max(0, Math.min(srcW - tr.w, tr.x + tr.vx * dt));
+            const gy = Math.max(0, Math.min(srcH - tr.h, tr.y + tr.vy * dt));
+            return {
+              id: tr.id, x: gx, y: gy, w: tr.w, h: tr.h,
+              score: tr.score, kind: tr.kind, label: tr.label,
+              missed: tr.missed, trail: tr.trail
+            };
+          });
+        }
+      };
+
+      // ---------- Drawing & Capture (Viral Sticky Corner-Bracket + Motion Trail UI) ----------
+      function drawBoxesOnCtx(targetCtx, srcW, srcH, detections, scale, useLiveGlide) {
         let helmetCount = 0, noHelmetCount = 0;
         const sc = scale || 1;
         const drawW = srcW * sc;
-        const fontSize = Math.max(12, Math.round(drawW / 56));
+        const fontSize = Math.max(12, Math.round(drawW / 58));
         const lw = Math.max(2, Math.round(drawW / 270));
+        const list = (useLiveGlide && stickyTracker.tracks.length) ? stickyTracker.getLive(srcW, srcH) : (detections || []);
 
-        (detections || []).forEach((d) => {
+        list.forEach((d) => {
           if ((state.engine === 'onnx' || state.engine === 'server') && d.kind !== 'helmet' && d.kind !== 'no_helmet') return;
           let stroke = '#a1a1aa', textPrefix = d.label;
           if (d.kind === 'helmet') { helmetCount++; stroke = '#10b981'; textPrefix = 'ใส่หมวก'; }
           else if (d.kind === 'no_helmet') { noHelmetCount++; stroke = '#f43f5e'; textPrefix = 'ไม่ใส่หมวก'; }
 
+          const alpha = d.missed ? Math.max(0.45, 1 - d.missed * 0.14) : 1;
+          targetCtx.save();
+          targetCtx.globalAlpha = alpha;
+
+          if (d.trail && d.trail.length > 1) {
+            targetCtx.beginPath();
+            d.trail.forEach((pt, idx) => {
+              if (idx === 0) targetCtx.moveTo(pt.x * sc, pt.y * sc);
+              else targetCtx.lineTo(pt.x * sc, pt.y * sc);
+            });
+            targetCtx.strokeStyle = stroke;
+            targetCtx.lineWidth = Math.max(1.5, lw * 0.75);
+            targetCtx.globalAlpha = alpha * 0.45;
+            targetCtx.stroke();
+            targetCtx.globalAlpha = alpha;
+          }
+
           const dx = d.x * sc, dy = d.y * sc, dw = d.w * sc, dh = d.h * sc;
+          targetCtx.fillStyle = d.kind === 'no_helmet' ? 'rgba(244,63,94,0.12)' : 'rgba(16,185,129,0.10)';
+          targetCtx.fillRect(dx, dy, dw, dh);
           targetCtx.lineWidth = lw;
           targetCtx.strokeStyle = stroke;
           targetCtx.strokeRect(dx, dy, dw, dh);
 
-          const tag = textPrefix + ' ' + Math.round(d.score * 100) + '%';
+          const cLen = Math.min(14, Math.max(6, Math.min(dw, dh) * 0.28));
+          targetCtx.lineWidth = lw + 1.2;
+          targetCtx.beginPath();
+          targetCtx.moveTo(dx, dy + cLen); targetCtx.lineTo(dx, dy); targetCtx.lineTo(dx + cLen, dy);
+          targetCtx.moveTo(dx + dw - cLen, dy); targetCtx.lineTo(dx + dw, dy); targetCtx.lineTo(dx + dw, dy + cLen);
+          targetCtx.moveTo(dx, dy + dh - cLen); targetCtx.lineTo(dx, dy + dh); targetCtx.lineTo(dx + cLen, dy + dh);
+          targetCtx.moveTo(dx + dw - cLen, dy + dh); targetCtx.lineTo(dx + dw, dy + dh); targetCtx.lineTo(dx + dw, dy + dh - cLen);
+          targetCtx.stroke();
+
+          const idPrefix = d.id ? ('#' + d.id + ' ') : '';
+          const tag = idPrefix + textPrefix + ' ' + Math.round(d.score * 100) + '%';
           targetCtx.font = '600 ' + fontSize + 'px Inter, "Noto Sans Thai", system-ui, sans-serif';
           const tw = targetCtx.measureText(tag).width;
           const bh = fontSize + 10;
@@ -1590,12 +1741,14 @@
           targetCtx.fillStyle = '#09090b';
           targetCtx.textBaseline = 'middle';
           targetCtx.fillText(tag, lx + 7, ly + bh / 2 + 0.5);
+          targetCtx.restore();
         });
         return { helmetCount, noHelmetCount };
       }
 
       function drawAndProcess(frozenSource, srcW, srcH, detections, ms, forceSave) {
-        state.latestDetections = detections || [];
+        const isLiveStream = (state.source === 'webcam' || state.source === 'video' || state.source === 'screen' || state.source === 'hls');
+        state.latestDetections = isLiveStream ? stickyTracker.update(detections || [], srcW, srcH) : (detections || []);
         el.hudOverlay.classList.remove('hidden');
         el.hudOverlay.classList.add('flex');
         el.camResBadge.textContent = srcW + ' × ' + srcH;
@@ -1608,7 +1761,7 @@
             el.outputCanvas.height = srcH;
           }
           ctx.drawImage(frozenSource, 0, 0, srcW, srcH);
-          const c = drawBoxesOnCtx(ctx, srcW, srcH, state.latestDetections, 1);
+          const c = drawBoxesOnCtx(ctx, srcW, srcH, state.latestDetections, 1, true);
           helmetCount = c.helmetCount;
           noHelmetCount = c.noHelmetCount;
         } else {
@@ -1976,7 +2129,7 @@
         el.hlsVideo.removeAttribute('src');
         el.hlsVideo.load();
         if (showEmpty) {
-          state.latestDetections = [];
+          state.latestDetections = []; stickyTracker.reset();
           state.lastFreezeReady = false;
           el.btnStopCam.classList.add('hidden');
           el.btnStartCam.classList.remove('hidden');
@@ -2016,7 +2169,7 @@
           showToast('เชื่อมต่อสตรีม .m3u8 สำเร็จ', 'success');
 
           let renderFrames = 0, fpsAt = performance.now(), aiBusy = false;
-          state.latestDetections = [];
+          state.latestDetections = []; stickyTracker.reset();
           const loop = () => {
             if (!state.isHlsRunning) return;
             if (v.readyState >= 2) {
@@ -2028,7 +2181,7 @@
                 }
                 try {
                   ctx.drawImage(v, 0, 0, vw, vh);
-                  if (state.latestDetections.length > 0) drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1);
+                  if (stickyTracker.tracks.length > 0 || state.latestDetections.length > 0) drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1, true);
                   renderFrames++;
                   const now = performance.now();
                   if (now - fpsAt >= 1000) {
@@ -2165,7 +2318,7 @@
           if (track) track.addEventListener('ended', () => { stopWebcam(); setOsdState('CAM-01 · STANDBY', 'idle'); });
 
           let renderFrames = 0, fpsAt = performance.now(), aiBusy = false;
-          state.latestDetections = [];
+          state.latestDetections = []; stickyTracker.reset();
           const loop = () => {
             if (!state.isWebcamRunning) return;
             if (el.webcamVideo.readyState >= 2) {
@@ -2176,7 +2329,7 @@
                   el.outputCanvas.height = vh;
                 }
                 ctx.drawImage(el.webcamVideo, 0, 0, vw, vh);
-                if (state.latestDetections.length > 0) drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1);
+                if (stickyTracker.tracks.length > 0 || state.latestDetections.length > 0) drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1, true);
                 renderFrames++;
                 const now = performance.now();
                 if (now - fpsAt >= 1000) {
@@ -2229,7 +2382,7 @@
           setOsdState('CAM-01 · WEBCAM LIVE', 'live');
 
           let renderFrames = 0, fpsAt = performance.now(), aiBusy = false;
-          state.latestDetections = [];
+          state.latestDetections = []; stickyTracker.reset();
           const loop = () => {
             if (!state.isWebcamRunning) return;
             if (el.webcamVideo.readyState >= 2) {
@@ -2241,7 +2394,7 @@
                 }
                 ctx.drawImage(el.webcamVideo, 0, 0, vw, vh);
                 if (state.latestDetections.length > 0) {
-                  drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1);
+                  drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1, true);
                 }
                 renderFrames++;
                 const now = performance.now();
@@ -2282,7 +2435,7 @@
         el.liveBadge.classList.add('hidden');
         el.liveBadge.classList.remove('inline-flex');
         el.sidebarLiveDot.classList.add('hidden');
-        state.latestDetections = [];
+        state.latestDetections = []; stickyTracker.reset();
         state.lastFreezeReady = false;
         el.fpsSideLabel.textContent = 'FPS: —';
         setOsdState('CAM-01 · STANDBY', 'idle');
@@ -2316,7 +2469,7 @@
         if (state.videoUrl) { URL.revokeObjectURL(state.videoUrl); state.videoUrl = null; }
         el.videoControlsBar.classList.add('hidden');
         el.videoControlsBar.classList.remove('flex');
-        state.latestDetections = [];
+        state.latestDetections = []; stickyTracker.reset();
         state.lastFreezeReady = false;
         if (showEmpty) {
           el.outputCanvas.classList.add('hidden');
@@ -2368,7 +2521,7 @@
               }
               ctx.drawImage(v, 0, 0, vw, vh);
               if (state.latestDetections.length > 0) {
-                drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1);
+                drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1, true);
               }
               if (isFinite(v.duration) && v.duration > 0) {
                 el.videoSeekBar.max = String(v.duration);
