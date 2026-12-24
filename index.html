@@ -971,7 +971,7 @@
                   <span class="t-sec">ความมั่นใจขั้นต่ำ (Confidence)</span>
                   <span id="confVal" class="font-mono font-medium t-text">0.50</span>
                 </div>
-                <input id="confSlider" type="range" min="0.15" max="0.90" step="0.05" value="0.50" class="w-full">
+                <input id="confSlider" type="range" min="0.15" max="0.90" step="0.05" value="0.35" class="w-full">
               </div>
 
               <div>
@@ -1079,7 +1079,7 @@
         onnxInputBuf: null,
         cocoModel: null,
         cocoLoading: false,
-        confThreshold: 0.50,
+        confThreshold: 0.35,
         latestDetections: [],
         lastFreezeReady: false,
         iouThreshold: 0.55,
@@ -1391,23 +1391,52 @@
         }
       }
 
+      function autoDetectOnnxInputSize(session) {
+        try {
+          const meta = session && session.inputMetadata;
+          const first = Array.isArray(meta) ? meta[0] : (meta && session.inputNames ? meta[session.inputNames[0]] : null);
+          const dims = first && (first.shape || first.dimensions);
+          if (Array.isArray(dims) && dims.length >= 4) {
+            const h = Number(dims[2]);
+            if (Number.isFinite(h) && h >= 160 && h <= 1600) {
+              state.onnxInputSize = h;
+              if (el.onnxSizeSelect) {
+                const hasOpt = Array.from(el.onnxSizeSelect.options).some((o) => Number(o.value) === h);
+                if (!hasOpt) {
+                  const opt = document.createElement('option');
+                  opt.value = String(h);
+                  opt.textContent = h + ' × ' + h + ' (อัตโนมัติ)';
+                  opt.className = 'bg-zinc-900';
+                  el.onnxSizeSelect.appendChild(opt);
+                }
+                el.onnxSizeSelect.value = String(h);
+              }
+              return h;
+            }
+          }
+        } catch (_) {}
+        return state.onnxInputSize;
+      }
+
       async function tryAutoLoadBestOnnx() {
         if (!window.ort || !/^https?:/.test(window.location.protocol)) {
           setModelStatus('รอไฟล์ best.onnx', 'idle');
           return false;
         }
         try {
-          const resp = await fetch('./best.onnx', { method: 'HEAD' });
+          const bustUrl = './best.onnx?v=' + Date.now();
+          const resp = await fetch(bustUrl, { method: 'HEAD', cache: 'no-store' });
           if (!resp.ok) { setModelStatus('รอไฟล์ best.onnx', 'idle'); return false; }
           setModelStatus('กำลังโหลด best.onnx...', 'loading');
-          const res = await createFastOnnxSession('./best.onnx');
+          const res = await createFastOnnxSession(bustUrl);
           state.onnxSession = res.session;
           state.onnxBackend = res.backend;
           state.onnxModelName = 'best.onnx';
-          el.engineBadgeText.textContent = 'ONNX · ' + res.backend;
-          el.onnxFileLabel.textContent = 'โหลดอัตโนมัติ: best.onnx (' + res.backend + ')';
-          setModelStatus('best.onnx (' + res.backend + ')', 'ready');
-          showToast('โหลด best.onnx สำเร็จ (' + res.backend + ')', 'success');
+          const detSize = autoDetectOnnxInputSize(res.session);
+          el.engineBadgeText.textContent = 'ONNX · ' + res.backend + ' · ' + detSize + 'px';
+          el.onnxFileLabel.textContent = 'โหลดอัตโนมัติ: best.onnx (' + res.backend + ' · ' + detSize + 'px)';
+          setModelStatus('best.onnx (' + res.backend + ' · ' + detSize + 'px)', 'ready');
+          showToast('โหลด best.onnx สำเร็จ (' + res.backend + ' · ' + detSize + '×' + detSize + ')', 'success');
           return true;
         } catch (_) {
           setModelStatus('รอไฟล์ best.onnx', 'idle');
@@ -1425,10 +1454,11 @@
           state.onnxBackend = res.backend;
           state.onnxModelName = file.name;
           state.engine = 'onnx';
-          el.engineBadgeText.textContent = 'ONNX · ' + res.backend;
-          el.onnxFileLabel.textContent = file.name + ' (' + res.backend + ')';
-          setModelStatus(file.name + ' (' + res.backend + ')', 'ready');
-          showToast('โหลดโมเดล ' + file.name + ' สำเร็จ (' + res.backend + ')', 'success');
+          const detSize = autoDetectOnnxInputSize(res.session);
+          el.engineBadgeText.textContent = 'ONNX · ' + res.backend + ' · ' + detSize + 'px';
+          el.onnxFileLabel.textContent = file.name + ' (' + res.backend + ' · ' + detSize + 'px)';
+          setModelStatus(file.name + ' (' + res.backend + ' · ' + detSize + 'px)', 'ready');
+          showToast('โหลดโมเดล ' + file.name + ' สำเร็จ (' + res.backend + ' · ' + detSize + '×' + detSize + ')', 'success');
           if (state.source === 'upload' && state.uploadedImage) runImageDetection(state.uploadedImage);
         } catch (err) {
           state.onnxSession = null;
@@ -2195,9 +2225,24 @@
         let dets = [];
         if (state.engine === 'onnx') {
           if (state.onnxSession) {
-            const resDets = await detectWithOnnx(freezeCanvas, srcW, srcH);
-            if (resDets === null) return;
-            dets = resDets;
+            try {
+              const resDets = await detectWithOnnx(freezeCanvas, srcW, srcH);
+              if (resDets === null) return;
+              dets = resDets;
+            } catch (onnxErr) {
+              const em = (onnxErr && onnxErr.message) ? onnxErr.message : String(onnxErr);
+              el.lastFrameInfo.textContent = 'ONNX Error: ' + em.slice(0, 120);
+              if (/expected:\s*960/i.test(em) && state.onnxInputSize !== 960) {
+                state.onnxInputSize = 960;
+                if (el.onnxSizeSelect) el.onnxSizeSelect.value = '960';
+                showToast('ปรับขนาด Input เป็น 960×960 อัตโนมัติให้ตรงกับโมเดลแล้ว', 'info');
+              } else if (/expected:\s*640/i.test(em) && state.onnxInputSize !== 640) {
+                state.onnxInputSize = 640;
+                if (el.onnxSizeSelect) el.onnxSizeSelect.value = '640';
+                showToast('ปรับขนาด Input เป็น 640×640 อัตโนมัติให้ตรงกับโมเดลแล้ว', 'info');
+              }
+              return;
+            }
           } else {
             el.hudOverlay.classList.remove('hidden');
             el.hudOverlay.classList.add('flex');
