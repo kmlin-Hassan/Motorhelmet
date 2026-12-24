@@ -619,9 +619,9 @@
               <div class="cctv-corner cctv-bl"></div>
               <div class="cctv-corner cctv-br"></div>
 
-              <video id="webcamVideo" playsinline muted class="hidden"></video>
-              <video id="uploadedVideo" playsinline muted class="hidden"></video>
-              <video id="hlsVideo" playsinline muted crossorigin="anonymous" class="hidden"></video>
+              <video id="webcamVideo" playsinline muted autoplay class="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0"></video>
+              <video id="uploadedVideo" playsinline muted class="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0"></video>
+              <video id="hlsVideo" playsinline muted autoplay crossorigin="anonymous" class="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0"></video>
               <canvas id="outputCanvas" class="hidden mx-auto h-auto max-h-[64vh] w-auto max-w-full rounded-lg shadow-2xl ring-1 ring-white/10"></canvas>
 
               <!-- CCTV Top-Left OSD (Channel + Live Clock) -->
