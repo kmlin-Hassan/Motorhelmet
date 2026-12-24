@@ -887,7 +887,7 @@
                   </button>
                   <span id="serverPingLabel" class="font-mono text-[11px] t-muted">ยังไม่ได้ทดสอบ</span>
                 </div>
-                <p class="text-[11px] leading-relaxed t-muted">เมื่อเลือกโหมดนี้ เว็บจะส่งภาพที่ย่อแล้วไปยัง <code>/detect</code> บน Hugging Face Space เพื่อช่วยประมวลผลแทนเครื่องมือถือ</p>
+                <p class="text-[11px] leading-relaxed t-muted">เมื่อเลือกโหมดนี้ เว็บจะส่งภาพที่ย่อแล้วไปยัง <code>/detect</code> บนเซิร์ฟเวอร์ (เช่น Render หรือ Hugging Face) เพื่อช่วยประมวลผลแทนเครื่องมือถือ</p>
               </div>
             </div>
 
@@ -901,9 +901,9 @@
               <div>
                 <div class="mb-1.5 flex items-center justify-between text-xs">
                   <span class="t-sec">ความมั่นใจขั้นต่ำ (Confidence)</span>
-                  <span id="confVal" class="font-mono font-medium t-text">0.30</span>
+                  <span id="confVal" class="font-mono font-medium t-text">0.50</span>
                 </div>
-                <input id="confSlider" type="range" min="0.15" max="0.90" step="0.05" value="0.30" class="w-full">
+                <input id="confSlider" type="range" min="0.15" max="0.90" step="0.05" value="0.50" class="w-full">
               </div>
 
               <div>
@@ -999,7 +999,7 @@
         onnxInputBuf: null,
         cocoModel: null,
         cocoLoading: false,
-        confThreshold: 0.30,
+        confThreshold: 0.50,
         latestDetections: [],
         lastFreezeReady: false,
         iouThreshold: 0.45,
@@ -1464,10 +1464,14 @@
         return applyNMS(raw, state.iouThreshold);
       }
 
+      function normalizeServerUrl(raw) {
+        return (raw || '').trim().replace(/\/+$/, '').replace(/\/(health|detect)$/i, '');
+      }
+
       async function detectWithServerApi(frozenCanvas, srcW, srcH) {
-        const baseUrl = (state.serverUrl || el.serverUrlInput.value || '').trim().replace(/\/+$/, '');
+        const baseUrl = normalizeServerUrl(state.serverUrl || el.serverUrlInput.value);
         if (!baseUrl || !/^https?:\/\//i.test(baseUrl)) {
-          el.lastFrameInfo.textContent = 'กรุณาใส่ลิงก์ Hugging Face Space ในเมนูตั้งค่า';
+          el.lastFrameInfo.textContent = 'กรุณาใส่ลิงก์ Server API (เช่น Render) ในเมนูตั้งค่า';
           return [];
         }
         const maxSendW = 640;
@@ -1485,9 +1489,17 @@
         const clsParam = encodeURIComponent(el.onnxClassesInput.value || 'helmet,no_helmet');
         const url = baseUrl + '/detect?conf=' + state.confThreshold.toFixed(2) + '&iou=' + state.iouThreshold.toFixed(2) + '&classes=' + clsParam;
 
-        const resp = await fetch(url, { method: 'POST', body: fd });
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 25000);
+        let resp;
+        try {
+          resp = await fetch(url, { method: 'POST', body: fd, signal: ctrl.signal });
+        } finally {
+          clearTimeout(timer);
+        }
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const json = await resp.json();
+        if (json.error) throw new Error(json.error);
         const invSc = 1 / sc;
         return (json.detections || []).map((d) => ({
           x: d.x * invSc,
@@ -1875,9 +1887,10 @@
         } else if (state.engine === 'server') {
           try {
             dets = await detectWithServerApi(freezeCanvas, srcW, srcH);
-          } catch (_) {
+          } catch (err) {
+            const msg = (err && err.name === 'AbortError') ? 'Timeout (เซิร์ฟเวอร์กำลังตื่น)' : ((err && err.message) ? err.message : 'เชื่อมต่อไม่สำเร็จ');
             el.inferenceMs.textContent = 'Server error';
-            el.lastFrameInfo.textContent = 'เชื่อมต่อ Hugging Face Space ไม่สำเร็จ — ตรวจสอบลิงก์ในเมนูตั้งค่า';
+            el.lastFrameInfo.textContent = 'เซิร์ฟเวอร์มีปัญหา: ' + msg + ' — ตรวจสอบลิงก์ในเมนูตั้งค่า';
             return;
           }
         } else {
@@ -2496,6 +2509,7 @@
 
       function applyEngineSelection(eng) {
         state.engine = eng;
+        try { localStorage.setItem('motohelmet_engine', eng); } catch (_) {}
         const activeCls = 'nav-btn-active rounded-xl border p-3 text-left text-xs transition';
         const idleCls = 'btn-secondary rounded-xl p-3 text-left text-xs transition';
         el.engineOnnxBtn.className = eng === 'onnx' ? activeCls : idleCls;
@@ -2513,7 +2527,7 @@
 
       el.engineServerBtn.addEventListener('click', () => {
         applyEngineSelection('server');
-        el.engineBadgeText.textContent = 'Server · HF';
+        el.engineBadgeText.textContent = 'Server · API';
         const hasUrl = !!(state.serverUrl || el.serverUrlInput.value.trim());
         setModelStatus(hasUrl ? 'HF Server พร้อมใช้' : 'รอลิงก์ HF Space', hasUrl ? 'ready' : 'idle');
       });
@@ -2525,8 +2539,14 @@
       });
 
       try {
-        const savedUrl = localStorage.getItem('motohelmet_server_url') || '';
+        const savedUrl = normalizeServerUrl(localStorage.getItem('motohelmet_server_url') || '');
         if (savedUrl) { state.serverUrl = savedUrl; el.serverUrlInput.value = savedUrl; }
+        const savedEng = localStorage.getItem('motohelmet_engine');
+        if (savedEng === 'server' && savedUrl) {
+          applyEngineSelection('server');
+          el.engineBadgeText.textContent = 'Server · API';
+          setModelStatus('Server API พร้อมใช้', 'ready');
+        }
       } catch (_) {}
 
       el.serverUrlInput.addEventListener('input', (e) => {
@@ -2538,7 +2558,7 @@
       });
 
       el.btnTestServer.addEventListener('click', async () => {
-        const baseUrl = (el.serverUrlInput.value || '').trim().replace(/\/+$/, '');
+        const baseUrl = normalizeServerUrl(el.serverUrlInput.value);
         if (!baseUrl || !/^https?:\/\//i.test(baseUrl)) {
           showToast('กรุณากรอกลิงก์ https:// ของ Hugging Face Space ก่อน', 'warn');
           return;
