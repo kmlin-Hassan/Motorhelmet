@@ -542,7 +542,7 @@
         </div>
       </header>
 
-      <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6 space-y-4">
+      <main class="w-full flex-1 px-3 py-3 sm:px-5 space-y-3">
         <!-- Unified Metric Strip (Fathom / Plausible inspired single-bar layout) -->
         <section id="kpiSection" class="t-card spotlight-card overflow-hidden rounded-2xl">
           <div class="grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0 t-border">
@@ -560,7 +560,7 @@
               <p id="kpiHelmetLive" class="mt-1 text-[11px] t-muted">เฟรมล่าสุด: 0 คน</p>
             </div>
 
-            <div id="kpiNoHelmetCard" class="p-4 sm:p-5 transition-all">
+            <div id="kpiNoHelmetCard" class="px-4 py-2.5 sm:px-5 sm:py-3 transition-all">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-medium t-sec">ไม่ใส่หมวก</span>
                 <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-rose-500/12 text-rose-400">
@@ -574,7 +574,7 @@
               <p id="kpiNoHelmetLive" class="mt-1 text-[11px] t-muted">เฟรมล่าสุด: 0 คน</p>
             </div>
 
-            <div class="p-4 sm:p-5">
+            <div class="px-4 py-2.5 sm:px-5 sm:py-3">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-medium t-sec">อัตราการสวมหมวก</span>
                 <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/12 text-amber-400">
@@ -594,7 +594,7 @@
         <!-- VIEW 1: LIVE CCTV COMMAND CENTER (Verkada / UniFi Protect / Milestone inspired) -->
         <div id="viewDetect" class="grid grid-cols-1 gap-4 xl:grid-cols-12">
           <!-- Left Main Monitor (8 cols on xl) -->
-          <div class="t-card spotlight-card flex flex-col overflow-hidden rounded-2xl xl:col-span-8">
+          <div class="t-card spotlight-card flex flex-col overflow-hidden rounded-2xl xl:col-span-9">
             <!-- CCTV Source Control Bar -->
             <div class="flex flex-wrap items-center justify-between gap-2 border-b t-border px-3.5 py-2.5">
               <div class="flex flex-wrap items-center gap-1.5">
@@ -631,6 +631,10 @@
               </div>
 
               <div class="flex flex-wrap items-center gap-1.5">
+                <button id="btnExitSpotlight" type="button" class="hidden items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 px-2.5 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-500/25" title="กลับมุมมองรวมทุกกล้อง (ESC)">
+                  <i data-lucide="layout-grid" class="h-3.5 w-3.5"></i>
+                  <span>กลับหน้ารวม</span>
+                </button>
                 <button id="btnAddCamera" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/25" title="เพิ่มจอกล้อง CCTV ได้สูงสุด 6 กล้อง">
                   <i data-lucide="plus" class="h-3.5 w-3.5"></i>
                   <span>เพิ่มกล้อง</span>
@@ -686,6 +690,12 @@
                 <span class="text-zinc-500">|</span>
                 <span id="osdClock" class="tabular-nums text-zinc-300">--:--:--</span>
               </div>
+
+              <!-- CAM-01 Spotlight Expand Button (visible when 2+ cameras open) -->
+              <button id="btnFocusCam1" type="button" class="hidden absolute bottom-2 right-2 z-20 items-center gap-1 rounded-md bg-black/75 px-2 py-1 text-[10px] font-medium text-zinc-200 ring-1 ring-white/15 hover:bg-emerald-500/30 hover:text-emerald-200 backdrop-blur-sm" title="ขยาย CAM-01 เต็มจอ">
+                <i data-lucide="maximize-2" class="h-3 w-3"></i>
+                <span id="btnFocusCam1Label">ขยายจอ</span>
+              </button>
 
               <!-- CCTV Top-Right Telemetry HUD -->
               <div id="hudOverlay" class="pointer-events-none absolute top-3.5 right-3.5 z-10 hidden items-center gap-2 rounded-md bg-black/70 px-2.5 py-1 font-mono text-[11px] text-zinc-200 ring-1 ring-white/10 backdrop-blur-md">
@@ -765,7 +775,7 @@
           </div>
 
           <!-- Right Live Event Timeline Panel (4 cols on xl — UniFi Protect / Verkada style) -->
-          <aside class="t-card flex flex-col overflow-hidden rounded-2xl xl:col-span-4">
+          <aside class="t-card flex flex-col overflow-hidden rounded-2xl xl:col-span-3">
             <div class="flex items-center justify-between border-b t-border px-4 py-3">
               <div class="flex items-center gap-2">
                 <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
@@ -3108,45 +3118,115 @@
       const btnAddCamera = document.getElementById('btnAddCamera');
       const camCountBadge = document.getElementById('camCountBadge');
 
+      const btnExitSpotlight = document.getElementById('btnExitSpotlight');
+      const btnFocusCam1 = document.getElementById('btnFocusCam1');
+      const btnFocusCam1Label = document.getElementById('btnFocusCam1Label');
+
       const extraCams = {
         tiles: [],
         nextSlotNum: 2,
+        focusedId: null, // null = equal grid | 'CAM-01' | 'CAM-02' .. 'CAM-06'
         aiTimer: null,
         aiBusy: false,
         rrIndex: 0
       };
 
+      function toggleSpotlightCamera(camId) {
+        if (extraCams.focusedId === camId) {
+          extraCams.focusedId = null;
+        } else {
+          extraCams.focusedId = camId;
+        }
+        updateWallGridLayout();
+      }
+
+      if (btnExitSpotlight) btnExitSpotlight.addEventListener('click', () => { extraCams.focusedId = null; updateWallGridLayout(); });
+      if (btnFocusCam1) btnFocusCam1.addEventListener('click', (e) => { e.stopPropagation(); toggleSpotlightCamera('CAM-01'); });
+      el.dropZone.addEventListener('dblclick', () => {
+        if (extraCams.tiles.length > 0) toggleSpotlightCamera('CAM-01');
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && extraCams.focusedId) {
+          extraCams.focusedId = null;
+          updateWallGridLayout();
+        }
+      });
+
       function updateWallGridLayout() {
         const total = 1 + extraCams.tiles.length;
+        if (total === 1) extraCams.focusedId = null;
+        if (extraCams.focusedId && extraCams.focusedId !== 'CAM-01' && !extraCams.tiles.some((t) => t.id === extraCams.focusedId)) {
+          extraCams.focusedId = null;
+        }
         if (camCountBadge) camCountBadge.textContent = total + '/' + MAX_CAMERAS;
         if (btnAddCamera) {
           btnAddCamera.disabled = total >= MAX_CAMERAS;
           btnAddCamera.classList.toggle('opacity-50', total >= MAX_CAMERAS);
           btnAddCamera.classList.toggle('cursor-not-allowed', total >= MAX_CAMERAS);
         }
+        if (btnExitSpotlight) {
+          btnExitSpotlight.classList.toggle('hidden', !extraCams.focusedId);
+          btnExitSpotlight.classList.toggle('inline-flex', !!extraCams.focusedId);
+        }
+        if (btnFocusCam1) {
+          btnFocusCam1.classList.toggle('hidden', total === 1);
+          btnFocusCam1.classList.toggle('inline-flex', total > 1);
+          if (btnFocusCam1Label) btnFocusCam1Label.textContent = extraCams.focusedId === 'CAM-01' ? 'ย่อกลับ' : 'ขยายจอ';
+        }
         if (!cctvWall) return;
-        cctvWall.classList.remove('grid-cols-1', 'sm:grid-cols-2', 'md:grid-cols-2', 'xl:grid-cols-3');
+        cctvWall.classList.remove('grid-cols-1', 'sm:grid-cols-2', 'md:grid-cols-2', 'xl:grid-cols-3', 'lg:grid-cols-4', 'xl:grid-cols-5');
+
         const osdClock = document.getElementById('osdClock');
         const osdTopLeft = document.getElementById('osdTopLeft');
         const hudOverlay = document.getElementById('hudOverlay');
 
+        // Reset Spotlight span/order classes
+        el.dropZone.classList.remove('col-span-full', 'order-first', 'max-h-[68vh]', 'ring-2', 'ring-emerald-500/60');
+        extraCams.tiles.forEach((t) => {
+          t.root.classList.remove('col-span-full', 'order-first', 'max-h-[68vh]', 'ring-2', 'ring-emerald-500/60');
+          const fBtn = t.root.querySelector('[data-action="focus"]');
+          if (fBtn) fBtn.textContent = extraCams.focusedId === t.id ? 'ย่อกลับ' : 'ขยาย';
+        });
+
+        if (extraCams.focusedId) {
+          // Spotlight + Mini Strip Layout (Netguru PSIM / Frigate NVR style)
+          const subCols = Math.min(5, Math.max(2, total - 1));
+          if (subCols >= 5) cctvWall.classList.add('grid-cols-2', 'sm:grid-cols-3', 'xl:grid-cols-5');
+          else if (subCols >= 4) cctvWall.classList.add('grid-cols-2', 'lg:grid-cols-4');
+          else if (subCols === 3) cctvWall.classList.add('grid-cols-2', 'xl:grid-cols-3');
+          else cctvWall.classList.add('grid-cols-2');
+
+          el.dropZone.classList.remove('min-h-[380px]', 'p-3', 'sm:p-4');
+          el.dropZone.classList.add('aspect-video', 'p-1');
+
+          if (extraCams.focusedId === 'CAM-01') {
+            el.dropZone.classList.add('col-span-full', 'order-first', 'max-h-[68vh]', 'ring-2', 'ring-emerald-500/60');
+            if (osdClock) osdClock.classList.remove('hidden');
+          } else {
+            if (osdClock) osdClock.classList.add('hidden');
+            const target = extraCams.tiles.find((t) => t.id === extraCams.focusedId);
+            if (target) target.root.classList.add('col-span-full', 'order-first', 'max-h-[68vh]', 'ring-2', 'ring-emerald-500/60');
+          }
+          return;
+        }
+
         if (total === 1) {
           cctvWall.classList.add('grid-cols-1');
-          el.dropZone.classList.add('min-h-[380px]', 'p-3', 'sm:p-4');
-          el.dropZone.classList.remove('aspect-video', 'p-1');
+          el.dropZone.classList.add('min-h-[460px]', 'p-3', 'sm:p-4');
+          el.dropZone.classList.remove('aspect-video', 'p-1', 'min-h-[380px]');
           if (osdClock) osdClock.classList.remove('hidden');
           if (osdTopLeft) { osdTopLeft.classList.remove('top-2', 'left-2', 'text-[10px]', 'px-1.5', 'py-0.5'); osdTopLeft.classList.add('top-3.5', 'left-3.5', 'text-[11px]', 'px-2.5', 'py-1'); }
           if (hudOverlay) { hudOverlay.classList.remove('top-2', 'right-2', 'text-[10px]', 'px-1.5', 'py-0.5'); hudOverlay.classList.add('top-3.5', 'right-3.5', 'text-[11px]', 'px-2.5', 'py-1'); }
         } else if (total <= 4) {
           cctvWall.classList.add('grid-cols-1', 'sm:grid-cols-2');
-          el.dropZone.classList.remove('min-h-[380px]', 'p-3', 'sm:p-4');
+          el.dropZone.classList.remove('min-h-[460px]', 'min-h-[380px]', 'p-3', 'sm:p-4');
           el.dropZone.classList.add('aspect-video', 'p-1');
           if (osdClock) osdClock.classList.add('hidden');
           if (osdTopLeft) { osdTopLeft.classList.remove('top-3.5', 'left-3.5', 'text-[11px]', 'px-2.5', 'py-1'); osdTopLeft.classList.add('top-2', 'left-2', 'text-[10px]', 'px-1.5', 'py-0.5'); }
           if (hudOverlay) { hudOverlay.classList.remove('top-3.5', 'right-3.5', 'text-[11px]', 'px-2.5', 'py-1'); hudOverlay.classList.add('top-2', 'right-2', 'text-[10px]', 'px-1.5', 'py-0.5'); }
         } else {
           cctvWall.classList.add('grid-cols-1', 'sm:grid-cols-2', 'xl:grid-cols-3');
-          el.dropZone.classList.remove('min-h-[380px]', 'p-3', 'sm:p-4');
+          el.dropZone.classList.remove('min-h-[460px]', 'min-h-[380px]', 'p-3', 'sm:p-4');
           el.dropZone.classList.add('aspect-video', 'p-1');
           if (osdClock) osdClock.classList.add('hidden');
           if (osdTopLeft) { osdTopLeft.classList.remove('top-3.5', 'left-3.5', 'text-[11px]', 'px-2.5', 'py-1'); osdTopLeft.classList.add('top-2', 'left-2', 'text-[10px]', 'px-1.5', 'py-0.5'); }
@@ -3193,9 +3273,10 @@
           '<div data-role="alert-chip" class="pointer-events-none absolute bottom-2 left-2 z-20 hidden items-center gap-1 rounded-full border border-rose-500/60 bg-rose-950/90 px-2.5 py-0.5 text-[10px] font-semibold text-rose-200 shadow-lg backdrop-blur">' +
             '<span>⚠ ไม่ใส่หมวก!</span>' +
           '</div>' +
-          '<div data-role="controls" class="absolute bottom-2 right-2 z-20 hidden items-center gap-1">' +
-            '<button type="button" data-action="refresh-hls" class="hidden rounded-md bg-black/75 px-2 py-1 text-[10px] font-medium text-cyan-300 ring-1 ring-white/15 hover:bg-cyan-500/25" title="รีเฟรชสตรีม">รีเฟรช</button>' +
-            '<button type="button" data-action="snap" class="rounded-md bg-black/75 px-2 py-1 text-[10px] font-medium text-emerald-300 ring-1 ring-white/15 hover:bg-emerald-500/25" title="บันทึกภาพจอนี้">ถ่ายภาพ</button>' +
+          '<div data-role="controls" class="absolute bottom-2 right-2 z-20 hidden items-center gap-1 opacity-80 hover:opacity-100 transition-opacity">' +
+            '<button type="button" data-action="focus" class="rounded-md bg-black/80 px-2 py-1 text-[10px] font-medium text-zinc-100 ring-1 ring-white/15 hover:bg-emerald-500/35" title="ขยายกล้องนี้เต็มจอ">ขยาย</button>' +
+            '<button type="button" data-action="refresh-hls" class="hidden rounded-md bg-black/80 px-2 py-1 text-[10px] font-medium text-cyan-300 ring-1 ring-white/15 hover:bg-cyan-500/25" title="รีเฟรชสตรีม">รีเฟรช</button>' +
+            '<button type="button" data-action="snap" class="rounded-md bg-black/80 px-2 py-1 text-[10px] font-medium text-emerald-300 ring-1 ring-white/15 hover:bg-emerald-500/25" title="บันทึกภาพจอนี้">ถ่ายภาพ</button>' +
             '<button type="button" data-action="stop" class="rounded-md bg-rose-500/85 px-2 py-1 text-[10px] font-medium text-white hover:bg-rose-500" title="หยุดกล้องนี้">หยุด</button>' +
           '</div>' +
           '<div data-role="empty" class="z-10 flex w-full min-w-0 flex-1 flex-col items-center justify-center px-2 py-2 pt-7 text-center">' +
@@ -3283,6 +3364,8 @@
           showToast('บันทึกภาพจาก ' + tile.id + ' แล้ว', 'success');
         });
         tileEl.querySelector('[data-action="remove"]').addEventListener('click', () => removeExtraCameraTile(tile));
+        tileEl.querySelector('[data-action="focus"]').addEventListener('click', (e) => { e.stopPropagation(); toggleSpotlightCamera(tile.id); });
+        tile.canvas.addEventListener('dblclick', () => toggleSpotlightCamera(tile.id));
 
         extraCams.tiles.push(tile);
         updateWallGridLayout();
