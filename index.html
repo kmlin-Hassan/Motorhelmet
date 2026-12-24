@@ -1063,6 +1063,7 @@
         onnxSession: null,
         onnxModelName: '',
         onnxInputSize: 640,
+        globalAiLock: false,
         sahiHighAngle: (localStorage.getItem('motohelmet_sahi_high') === '1'),
         onnxBackend: '',
         onnxInputBuf: null,
@@ -1588,9 +1589,12 @@
       }
 
       async function detectWithOnnx(sourceEl, srcW, srcH) {
-        if (!state.onnxSession) return [];
+        if (!state.onnxSession || state.globalAiLock) return null;
+        state.globalAiLock = true;
+        try {
         let allRaw = [];
-        if (state.sahiHighAngle && srcW >= 640 && srcH >= 360) {
+        const multiActive = (typeof extraCams !== 'undefined' && extraCams.tiles.some((t) => t.active));
+        if (state.sahiHighAngle && !multiActive && srcW >= 640 && srcH >= 360) {
           // SAHI 2x2 Overlapping Zoom Tiling: ขยายหัวคนมุมสูงให้ใหญ่ขึ้น 2 เท่าก่อนเข้า AI
           const tw = Math.round(srcW * 0.56);
           const th = Math.round(srcH * 0.56);
@@ -1608,6 +1612,9 @@
           allRaw = await runOnnxCropPass(sourceEl, 0, 0, srcW, srcH, srcW, srcH);
         }
         return filterBadHelmetShapes(applyNMS(allRaw, state.iouThreshold), srcW, srcH);
+        } finally {
+          state.globalAiLock = false;
+        }
       }
 
       function normalizeServerUrl(raw) {
@@ -2178,7 +2185,9 @@
         let dets = [];
         if (state.engine === 'onnx') {
           if (state.onnxSession) {
-            dets = await detectWithOnnx(freezeCanvas, srcW, srcH);
+            const resDets = await detectWithOnnx(freezeCanvas, srcW, srcH);
+            if (resDets === null) return;
+            dets = resDets;
           } else {
             el.hudOverlay.classList.remove('hidden');
             el.hudOverlay.classList.add('flex');
@@ -2299,12 +2308,14 @@
                     renderFrames = 0;
                     fpsAt = now;
                   }
-                  if (!aiBusy) {
+                  if (!aiBusy && !state.globalAiLock) {
                     aiBusy = true;
                     runDetectionOnSource(v, vw, vh, false)
                       .catch(() => {})
                       .finally(() => {
-                        const gap = (state.onnxBackend === 'WebGPU' || state.onnxBackend === 'WebGL') ? 30 : 60;
+                        const extraCount = (typeof extraCams !== 'undefined') ? extraCams.tiles.filter((t) => t.active).length : 0;
+                        const baseGap = (state.onnxBackend === 'WebGPU' || state.onnxBackend === 'WebGL') ? 35 : 70;
+                        const gap = extraCount > 0 ? Math.max(140, extraCount * 80) : baseGap;
                         setTimeout(() => { aiBusy = false; }, gap);
                       });
                   }
@@ -3340,17 +3351,23 @@
         tile.dot.className = 'h-1.5 w-1.5 rounded-full ' + dotCls;
         tile.label.textContent = tile.id + ' · ' + modeTag;
 
-        const renderLoop = () => {
+        let lastDrawAt = 0;
+        const renderLoop = (now) => {
           if (!tile.active) return;
-          const vw = tile.video.videoWidth, vh = tile.video.videoHeight;
-          if (vw > 0 && vh > 0 && tile.video.readyState >= 2) {
-            if (tile.canvas.width !== vw || tile.canvas.height !== vh) {
-              tile.canvas.width = vw;
-              tile.canvas.height = vh;
-            }
-            tile.ctx.drawImage(tile.video, 0, 0, vw, vh);
-            if (tile.tracker.tracks.length > 0 || tile.latestDets.length > 0) {
-              drawBoxesOnCtx(tile.ctx, vw, vh, tile.latestDets, 1, true, tile.tracker);
+          const activeTotal = 1 + extraCams.tiles.filter((t) => t.active).length;
+          const minFrameMs = activeTotal >= 4 ? 55 : 40; // ~18-25 FPS in multi-cam to keep UI 100% responsive
+          if (now - lastDrawAt >= minFrameMs) {
+            lastDrawAt = now;
+            const vw = tile.video.videoWidth, vh = tile.video.videoHeight;
+            if (vw > 0 && vh > 0 && tile.video.readyState >= 2) {
+              if (tile.canvas.width !== vw || tile.canvas.height !== vh) {
+                tile.canvas.width = vw;
+                tile.canvas.height = vh;
+              }
+              tile.ctx.drawImage(tile.video, 0, 0, vw, vh);
+              if (tile.tracker.tracks.length > 0 || tile.latestDets.length > 0) {
+                drawBoxesOnCtx(tile.ctx, vw, vh, tile.latestDets, 1, true, tile.tracker);
+              }
             }
           }
           tile.rafId = requestAnimationFrame(renderLoop);
@@ -3549,6 +3566,10 @@
         extraCams.aiTimer = null;
         const activeTiles = extraCams.tiles.filter((t) => t.active && t.video.readyState >= 2 && t.video.videoWidth > 0);
         if (!activeTiles.length) return;
+        if (state.globalAiLock) {
+          extraCams.aiTimer = setTimeout(runExtraCamAiStep, 120);
+          return;
+        }
         extraCams.aiBusy = true;
         const tile = activeTiles[extraCams.rrIndex % activeTiles.length];
         extraCams.rrIndex = (extraCams.rrIndex + 1) % activeTiles.length;
@@ -3563,7 +3584,9 @@
           const t0 = performance.now();
           let dets = [];
           if (state.engine === 'onnx' && state.onnxSession) {
-            dets = await detectWithOnnx(tile.workCanvas, vw, vh);
+            const resDets = await detectWithOnnx(tile.workCanvas, vw, vh);
+            if (resDets === null) return;
+            dets = resDets;
           } else if (state.engine === 'server') {
             dets = await detectWithServerApi(tile.workCanvas, vw, vh);
           } else if (state.engine === 'coco') {
@@ -3623,8 +3646,10 @@
         } catch (_) {
         } finally {
           extraCams.aiBusy = false;
-          if (extraCams.tiles.some((t) => t.active)) {
-            extraCams.aiTimer = setTimeout(runExtraCamAiStep, 40);
+          const activeCnt = extraCams.tiles.filter((t) => t.active).length;
+          if (activeCnt > 0) {
+            const nextGap = Math.max(140, activeCnt * 75);
+            extraCams.aiTimer = setTimeout(runExtraCamAiStep, nextGap);
           }
         }
       }
