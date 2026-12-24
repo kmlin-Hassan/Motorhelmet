@@ -969,7 +969,7 @@
               <div>
                 <div class="mb-1.5 flex items-center justify-between text-xs">
                   <span class="t-sec">ความมั่นใจขั้นต่ำ (Confidence)</span>
-                  <span id="confVal" class="font-mono font-medium t-text">0.50</span>
+                  <span id="confVal" class="font-mono font-medium t-text">0.35</span>
                 </div>
                 <input id="confSlider" type="range" min="0.15" max="0.90" step="0.05" value="0.35" class="w-full">
               </div>
@@ -996,6 +996,14 @@
                 <label class="t-subtle flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs t-text">
                   <span>เสียงแจ้งเตือนเมื่อไม่ใส่หมวก</span>
                   <input id="toggleAudioAlert" type="checkbox" class="h-4 w-4 rounded accent-emerald-500">
+                </label>
+
+                <label class="t-subtle flex cursor-pointer items-center justify-between rounded-xl border border-emerald-500/35 bg-emerald-500/5 px-3.5 py-2.5 text-xs t-text">
+                  <div>
+                    <span class="font-semibold text-emerald-400">โหมด 2-Stage Pro (แนะนำ · จับหนึบ)</span>
+                    <p class="mt-0.5 text-[10px] t-muted">จับมอเตอร์ไซค์+คนขี่ก่อน แล้วครอปโซนหัว 60% บนส่งเข้าโมเดล (ตัดป้ายทะเบียน 100%)</p>
+                  </div>
+                  <input id="toggleTwoStagePro" type="checkbox" checked class="h-4 w-4 shrink-0 rounded accent-emerald-500">
                 </label>
 
                 <label class="t-subtle flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs t-text">
@@ -1075,6 +1083,7 @@
         onnxInputSize: 640,
         globalAiLock: false,
         sahiHighAngle: (localStorage.getItem('motohelmet_sahi_high') === '1'),
+        twoStagePro: (localStorage.getItem('motohelmet_two_stage') !== '0'),
         onnxBackend: '',
         onnxInputBuf: null,
         cocoModel: null,
@@ -1226,6 +1235,7 @@
         toggleAudioAlert: document.getElementById('toggleAudioAlert'),
         toggleOnlyMotorcycle: document.getElementById('toggleOnlyMotorcycle'),
         toggleSahiHighAngle: document.getElementById('toggleSahiHighAngle'),
+        toggleTwoStagePro: document.getElementById('toggleTwoStagePro'),
         imageModal: document.getElementById('imageModal'),
         modalTitle: document.getElementById('modalTitle'),
         modalMeta: document.getElementById('modalMeta'),
@@ -1628,10 +1638,168 @@
         return raw;
       }
 
+      const tileCanvas = document.createElement('canvas');
+      const tileCtx = tileCanvas.getContext('2d', { willReadFrequently: true });
+
+      async function detectStage1Riders(sourceEl, srcW, srcH) {
+        const bikeModel = await ensureBikeFilterModel();
+        if (!bikeModel) return null;
+        try {
+          const preds = await bikeModel.detect(sourceEl, 25, 0.22);
+          const motos = preds.filter((p) => p.class === 'motorcycle');
+          const persons = preds.filter((p) => p.class === 'person');
+          const riders = [];
+          for (const m of motos) {
+            const [mx, my, mw, mh] = m.bbox;
+            if (mw < 20 || mh < 20) continue;
+            let ux1 = mx, uy1 = my, ux2 = mx + mw, uy2 = my + mh;
+            let hasPerson = false;
+            for (const p of persons) {
+              const [px, py, pw, ph] = p.bbox;
+              const px2 = px + pw, py2 = py + ph;
+              const ovX = Math.max(0, Math.min(ux2, px2) - Math.max(ux1, px));
+              if ((ovX / Math.max(1, Math.min(mw, pw)) > 0.22) && (py2 >= my - 0.25 * mh) && (py <= my + mh)) {
+                ux1 = Math.min(ux1, px);
+                uy1 = Math.min(uy1, py);
+                ux2 = Math.max(ux2, px2);
+                uy2 = Math.max(uy2, py2);
+                hasPerson = true;
+              }
+            }
+            if (!hasPerson) uy1 = Math.max(0, my - 0.55 * mh);
+            uy1 = Math.max(0, uy1 - 0.08 * (uy2 - uy1));
+            riders.push({
+              x: Math.max(0, ux1),
+              y: Math.max(0, uy1),
+              w: Math.min(srcW - Math.max(0, ux1), ux2 - Math.max(0, ux1)),
+              h: Math.min(srcH - Math.max(0, uy1), uy2 - Math.max(0, uy1)),
+              score: m.score
+            });
+          }
+          return riders;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      async function runOnnxTwoStageTiled(sourceEl, riders, fullW, fullH) {
+        const size = state.onnxInputSize;
+        const cols = 3, rows = 2;
+        const cellW = Math.floor(size / cols);
+        const cellH = Math.floor(size / rows);
+        const classNames = el.onnxClassesInput.value.split(',').map((s) => s.trim()).filter(Boolean);
+        const results = [];
+
+        for (let start = 0; start < riders.length; start += 6) {
+          const chunk = riders.slice(start, start + 6);
+          tileCanvas.width = size;
+          tileCanvas.height = size;
+          tileCtx.fillStyle = '#727272';
+          tileCtx.fillRect(0, 0, size, size);
+
+          const meta = [];
+          chunk.forEach((rb, idx) => {
+            // Crop TOP 60% of rider+motorcycle box (head + shoulders -> eliminates license plates!)
+            const cx1 = Math.max(0, Math.floor(rb.x - 0.10 * rb.w));
+            const cy1 = Math.max(0, Math.floor(rb.y - 0.08 * rb.h));
+            const cx2 = Math.min(fullW, Math.ceil(rb.x + rb.w * 1.10));
+            const cy2 = Math.min(fullH, Math.ceil(rb.y + rb.h * 0.62));
+            const cw = cx2 - cx1, ch = cy2 - cy1;
+            if (cw < 16 || ch < 16) { meta.push(null); return; }
+            const r = Math.min(cellW / cw, cellH / ch);
+            const nw = Math.max(1, Math.round(cw * r));
+            const nh = Math.max(1, Math.round(ch * r));
+            const ox = (idx % cols) * cellW + Math.floor((cellW - nw) / 2);
+            const oy = Math.floor(idx / cols) * cellH + Math.floor((cellH - nh) / 2);
+            tileCtx.drawImage(sourceEl, cx1, cy1, cw, ch, ox, oy, nw, nh);
+            meta.push({ rb, ox, oy, nw, nh, r, cx1, cy1 });
+          });
+
+          const imgData = tileCtx.getImageData(0, 0, size, size).data;
+          const area = size * size;
+          if (!state.onnxInputBuf || state.onnxInputBuf.length !== 3 * area) {
+            state.onnxInputBuf = new Float32Array(3 * area);
+          }
+          const floatData = state.onnxInputBuf;
+          const inv255 = 1 / 255;
+          for (let i = 0, p = 0; i < area; i++, p += 4) {
+            floatData[i] = imgData[p] * inv255;
+            floatData[area + i] = imgData[p + 1] * inv255;
+            floatData[area * 2 + i] = imgData[p + 2] * inv255;
+          }
+
+          const tensor = new window.ort.Tensor('float32', floatData, [1, 3, size, size]);
+          const outputs = await state.onnxSession.run({ [state.onnxSession.inputNames[0]]: tensor });
+          const output = outputs[state.onnxSession.outputNames[0]];
+          const dims = output.dims;
+          const data = (typeof output.getData === 'function') ? await output.getData() : output.data;
+
+          const tileRaw = [];
+          if (dims.length === 3) {
+            const d1 = dims[1], d2 = dims[2];
+            const transposed = d1 < d2;
+            const colsN = transposed ? d1 : d2;
+            const rowsN = transposed ? d2 : d1;
+            const nCls = colsN - 4;
+            if (nCls >= 1) {
+              for (let i = 0; i < rowsN; i++) {
+                let bestC = 0, bestS = 0;
+                for (let c = 0; c < nCls; c++) {
+                  const v = transposed ? data[(4 + c) * rowsN + i] : data[i * colsN + (4 + c)];
+                  if (v > bestS) { bestS = v; bestC = c; }
+                }
+                if (bestS < state.confThreshold) continue;
+                const cx = transposed ? data[i] : data[i * colsN];
+                const cy = transposed ? data[rowsN + i] : data[i * colsN + 1];
+                const bw = transposed ? data[2 * rowsN + i] : data[i * colsN + 2];
+                const bh = transposed ? data[3 * rowsN + i] : data[i * colsN + 3];
+                tileRaw.push({
+                  x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh,
+                  cx, cy, score: bestS, classId: bestC
+                });
+              }
+            }
+          }
+          try { if (typeof tensor.dispose === 'function') tensor.dispose(); } catch (_) {}
+          try { if (typeof output.dispose === 'function') output.dispose(); } catch (_) {}
+
+          const nmsTile = applyNMS(tileRaw, state.iouThreshold);
+          meta.forEach((m) => {
+            if (!m) return;
+            const inCell = nmsTile.filter((d) =>
+              d.cx >= m.ox && d.cx <= m.ox + m.nw && d.cy >= m.oy && d.cy <= m.oy + m.nh
+            );
+            inCell.forEach((d) => {
+              const hx = m.cx1 + (Math.max(d.x, m.ox) - m.ox) / m.r;
+              const hy = m.cy1 + (Math.max(d.y, m.oy) - m.oy) / m.r;
+              const hw = d.w / m.r;
+              const hh = d.h / m.r;
+              const label = classNames[d.classId] || ('class_' + d.classId);
+              results.push({
+                x: Math.max(0, hx), y: Math.max(0, hy),
+                w: Math.max(0, Math.min(fullW - hx, hw)),
+                h: Math.max(0, Math.min(fullH - hy, hh)),
+                score: d.score, classId: d.classId, label,
+                kind: classifyLabel(label),
+                riderBox: m.rb
+              });
+            });
+          });
+        }
+        return filterBadHelmetShapes(applyNMS(results, state.iouThreshold), fullW, fullH);
+      }
+
       async function detectWithOnnx(sourceEl, srcW, srcH) {
         if (!state.onnxSession || state.globalAiLock) return null;
         state.globalAiLock = true;
         try {
+        if (state.twoStagePro) {
+          const riders = await detectStage1Riders(sourceEl, srcW, srcH);
+          if (riders !== null) {
+            if (riders.length === 0) return [];
+            return await runOnnxTwoStageTiled(sourceEl, riders, srcW, srcH);
+          }
+        }
         let allRaw = [];
         const multiActive = (typeof extraCams !== 'undefined' && extraCams.tiles.some((t) => t.active));
         if (state.sahiHighAngle && !multiActive && srcW >= 640 && srcH >= 360) {
@@ -1680,7 +1848,7 @@
         const fd = new FormData();
         fd.append('file', blob, 'frame.jpg');
         const clsParam = encodeURIComponent(el.onnxClassesInput.value || 'helmet,no_helmet');
-        const url = baseUrl + '/detect?conf=' + state.confThreshold.toFixed(2) + '&iou=' + state.iouThreshold.toFixed(2) + '&classes=' + clsParam;
+        const url = baseUrl + '/detect?conf=' + state.confThreshold.toFixed(2) + '&iou=' + state.iouThreshold.toFixed(2) + '&classes=' + clsParam + '&two_stage=' + (state.twoStagePro ? '1' : '0');
 
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 25000);
@@ -1702,7 +1870,8 @@
           score: d.score,
           classId: d.classId,
           label: d.label,
-          kind: d.kind || classifyLabel(d.label)
+          kind: d.kind || classifyLabel(d.label),
+          riderBox: d.riderBox ? { x: d.riderBox.x * invSc, y: d.riderBox.y * invSc, w: d.riderBox.w * invSc, h: d.riderBox.h * invSc } : null
         }));
       }
 
@@ -1777,6 +1946,7 @@
             tr.votes.forEach((v) => { if (v === 'helmet') hVotes++; else if (v === 'no_helmet') nVotes++; });
             tr.kind = nVotes > hVotes ? 'no_helmet' : (hVotes > 0 ? 'helmet' : d.kind);
             tr.label = d.label;
+            if (d.riderBox) tr.riderBox = d.riderBox;
             tr.trail.push({ x: tr.x + tr.w / 2, y: tr.y + tr.h / 2 });
             if (tr.trail.length > 8) tr.trail.shift();
           });
@@ -1799,7 +1969,7 @@
               id: this.nextId++,
               x: d.x, y: d.y, w: d.w, h: d.h,
               px: d.x, py: d.y, vx: 0, vy: 0,
-              score: d.score, kind: d.kind, label: d.label,
+              score: d.score, kind: d.kind, label: d.label, riderBox: d.riderBox || null,
               votes: [d.kind],
               trail: [{ x: d.x + d.w / 2, y: d.y + d.h / 2 }],
               missed: 0, hits: 1, updatedAt: now
@@ -1809,7 +1979,7 @@
           return this.tracks.map((tr) => ({
             id: tr.id, x: tr.x, y: tr.y, w: tr.w, h: tr.h,
             vx: tr.vx, vy: tr.vy, score: tr.score,
-            kind: tr.kind, label: tr.label,
+            kind: tr.kind, label: tr.label, riderBox: tr.riderBox || null,
             missed: tr.missed, updatedAt: tr.updatedAt, trail: tr.trail
           }));
         },
@@ -1821,7 +1991,7 @@
             const gy = Math.max(0, Math.min(srcH - tr.h, tr.y + tr.vy * dt));
             return {
               id: tr.id, x: gx, y: gy, w: tr.w, h: tr.h,
-              score: tr.score, kind: tr.kind, label: tr.label,
+              score: tr.score, kind: tr.kind, label: tr.label, riderBox: tr.riderBox || null,
               missed: tr.missed, trail: tr.trail
             };
           });
@@ -1864,6 +2034,14 @@
             targetCtx.globalAlpha = alpha;
           }
 
+          if (d.riderBox) {
+            targetCtx.save();
+            targetCtx.strokeStyle = stroke;
+            targetCtx.lineWidth = Math.max(1.5, lw * 0.85);
+            targetCtx.globalAlpha = alpha * 0.65;
+            targetCtx.strokeRect(d.riderBox.x * sc, d.riderBox.y * sc, d.riderBox.w * sc, d.riderBox.h * sc);
+            targetCtx.restore();
+          }
           const dx = d.x * sc, dy = d.y * sc, dw = d.w * sc, dh = d.h * sc;
           targetCtx.fillStyle = d.kind === 'no_helmet' ? 'rgba(244,63,94,0.12)' : 'rgba(16,185,129,0.10)';
           targetCtx.fillRect(dx, dy, dw, dh);
@@ -2278,7 +2456,7 @@
             .filter((p) => p.class === 'person' && p.score >= state.confThreshold)
             .map((p) => ({ x: p.bbox[0], y: p.bbox[1], w: p.bbox[2], h: p.bbox[3], score: p.score, label: p.class, kind: 'other' }));
         }
-        if (state.engine === 'onnx' || state.engine === 'server') {
+        if ((state.engine === 'onnx' || state.engine === 'server') && !state.twoStagePro) {
           dets = await filterRidersOnMotorcycle(freezeCanvas, dets);
         }
         drawAndProcess(freezeCanvas, srcW, srcH, dets, performance.now() - t0, forceSave);
@@ -3117,6 +3295,17 @@
         try { localStorage.setItem('motohelmet_only_moto', state.onlyMotorcycleRiders ? '1' : '0'); } catch (_) {}
         if (state.onlyMotorcycleRiders) ensureBikeFilterModel();
       });
+      if (el.toggleTwoStagePro) {
+        el.toggleTwoStagePro.checked = state.twoStagePro;
+        el.toggleTwoStagePro.addEventListener('change', (e) => {
+          state.twoStagePro = e.target.checked;
+          try { localStorage.setItem('motohelmet_two_stage', state.twoStagePro ? '1' : '0'); } catch (_) {}
+          if (state.twoStagePro) ensureBikeFilterModel();
+          el.engineBadgeText.textContent = (state.twoStagePro ? '2-Stage Pro · ' : 'ONNX · ') + (state.onnxBackend || 'ONNX') + ' · ' + state.onnxInputSize + 'px';
+          showToast(state.twoStagePro ? 'เปิดโหมด 2-Stage Pro (ครอปโซนหัว 60% บน) แล้ว' : 'สลับกลับเป็นโหมด 1-Stage ปกติแล้ว', 'info');
+        });
+        if (state.twoStagePro) ensureBikeFilterModel();
+      }
       if (el.toggleSahiHighAngle) {
         el.toggleSahiHighAngle.checked = state.sahiHighAngle;
         el.toggleSahiHighAngle.addEventListener('change', (e) => {
