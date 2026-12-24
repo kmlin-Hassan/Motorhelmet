@@ -929,6 +929,11 @@
                   <span>เสียงแจ้งเตือนเมื่อไม่ใส่หมวก</span>
                   <input id="toggleAudioAlert" type="checkbox" class="h-4 w-4 rounded accent-emerald-500">
                 </label>
+
+                <label class="t-subtle flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs t-text">
+                  <span>จับเฉพาะคนขี่มอเตอร์ไซค์ (กรองคนเดินถนนออก)</span>
+                  <input id="toggleOnlyMotorcycle" type="checkbox" checked class="h-4 w-4 rounded accent-emerald-500">
+                </label>
               </div>
             </div>
           </div>
@@ -1007,6 +1012,7 @@
         autoSave: true,
         saveOnlyViolation: false,
         audioAlert: false,
+        onlyMotorcycleRiders: true,
         facingMode: 'environment',
         wideMode: false,
         stream: null,
@@ -1143,6 +1149,7 @@
         toggleAutoSave: document.getElementById('toggleAutoSave'),
         toggleSaveOnlyViolation: document.getElementById('toggleSaveOnlyViolation'),
         toggleAudioAlert: document.getElementById('toggleAudioAlert'),
+        toggleOnlyMotorcycle: document.getElementById('toggleOnlyMotorcycle'),
         imageModal: document.getElementById('imageModal'),
         modalTitle: document.getElementById('modalTitle'),
         modalMeta: document.getElementById('modalMeta'),
@@ -1369,6 +1376,46 @@
           showToast('โหลดโมเดลสำรองไม่สำเร็จ', 'error');
           return null;
         } finally { state.cocoLoading = false; }
+      }
+
+      async function ensureBikeFilterModel() {
+        if (state.cocoModel) return state.cocoModel;
+        if (state.cocoLoading) return null;
+        state.cocoLoading = true;
+        try {
+          if (!window.cocoSsd) return null;
+          state.cocoModel = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
+          return state.cocoModel;
+        } catch (_) {
+          return null;
+        } finally { state.cocoLoading = false; }
+      }
+
+      async function filterRidersOnMotorcycle(frozenCanvas, dets) {
+        if (!state.onlyMotorcycleRiders || !dets || !dets.length) return dets;
+        const helmetDets = dets.filter((d) => d.kind === 'helmet' || d.kind === 'no_helmet');
+        if (!helmetDets.length) return dets;
+        const bikeModel = await ensureBikeFilterModel();
+        if (!bikeModel) return dets;
+        try {
+          const preds = await bikeModel.detect(frozenCanvas, 20, 0.22);
+          const bikes = preds.filter((p) => p.class === 'motorcycle');
+          if (!bikes.length) return [];
+          return helmetDets.filter((d) => {
+            const cx = d.x + d.w / 2;
+            const cy = d.y + d.h / 2;
+            return bikes.some((b) => {
+              const [bx, by, bw, bh] = b.bbox;
+              const rx1 = bx - bw * 0.25;
+              const rx2 = bx + bw * 1.25;
+              const ry1 = by - bh * 0.75;
+              const ry2 = by + bh * 0.85;
+              return cx >= rx1 && cx <= rx2 && cy >= ry1 && cy <= ry2;
+            });
+          });
+        } catch (_) {
+          return dets;
+        }
       }
 
       // ---------- ONNX YOLO Inference ----------
@@ -1903,6 +1950,9 @@
           dets = preds
             .filter((p) => p.class === 'person' && p.score >= state.confThreshold)
             .map((p) => ({ x: p.bbox[0], y: p.bbox[1], w: p.bbox[2], h: p.bbox[3], score: p.score, label: p.class, kind: 'other' }));
+        }
+        if (state.engine === 'onnx' || state.engine === 'server') {
+          dets = await filterRidersOnMotorcycle(freezeCanvas, dets);
         }
         drawAndProcess(freezeCanvas, srcW, srcH, dets, performance.now() - t0, forceSave);
       }
@@ -2594,6 +2644,18 @@
       el.toggleAutoSave.addEventListener('change', (e) => { state.autoSave = e.target.checked; });
       el.toggleSaveOnlyViolation.addEventListener('change', (e) => { state.saveOnlyViolation = e.target.checked; });
       el.toggleAudioAlert.addEventListener('change', (e) => { state.audioAlert = e.target.checked; });
+      try {
+        const savedMoto = localStorage.getItem('motohelmet_only_moto');
+        if (savedMoto !== null) {
+          state.onlyMotorcycleRiders = savedMoto === '1';
+          el.toggleOnlyMotorcycle.checked = state.onlyMotorcycleRiders;
+        }
+      } catch (_) {}
+      el.toggleOnlyMotorcycle.addEventListener('change', (e) => {
+        state.onlyMotorcycleRiders = e.target.checked;
+        try { localStorage.setItem('motohelmet_only_moto', state.onlyMotorcycleRiders ? '1' : '0'); } catch (_) {}
+        if (state.onlyMotorcycleRiders) ensureBikeFilterModel();
+      });
 
       document.querySelectorAll('.gallery-filter').forEach((btn) => {
         btn.addEventListener('click', () => {
