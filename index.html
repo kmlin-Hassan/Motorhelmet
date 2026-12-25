@@ -1101,6 +1101,7 @@
         stage1InputBuf: null,
         stage1Backend: '',
         stage1Kind: '',
+        stage1InputSize: 640,
         stage1Profile: (localStorage.getItem('motohelmet_s1_profile') || 'fast'),
         lastStage1Count: 0,
         lastStage1Engine: '',
@@ -1709,7 +1710,7 @@
         const sizeTxt = (state.onnxInputSize || 640) + 'px';
         const backendTxt = state.onnxBackend || 'ONNX';
         if (state.twoStagePro) {
-          const s1Tag = state.stage1Session ? (state.stage1Kind === 'yolo11m' ? '2-Stage YOLO11m' : '2-Stage YOLOv8n') : '2-Stage Pro';
+          const s1Tag = state.stage1Session ? (state.stage1Kind === 'yolo11m' ? '2-Stage YOLO11m' : (state.stage1Kind === 'yolo11n' ? ('2-Stage 11n-' + state.stage1InputSize) : '2-Stage YOLOv8n')) : '2-Stage Pro';
           el.engineBadgeText.textContent = s1Tag + ' · ' + backendTxt + ' · ' + sizeTxt;
         } else {
           el.engineBadgeText.textContent = 'ONNX · ' + backendTxt + ' · ' + sizeTxt;
@@ -1735,8 +1736,8 @@
           { url: './yolov8n.onnx?v=' + Date.now(), kind: 'yolov8n', label: 'Stage1 (local)', cacheMode: 'no-store' },
           { url: STAGE1_HF_FALLBACK_URL, kind: 'yolov8n', label: 'YOLOv8n FP32', cacheMode: 'default' }
         ] : [
-          { url: STAGE1_HF_FALLBACK_URL, kind: 'yolov8n', label: 'YOLOv8n FP32', cacheMode: 'default' },
-          { url: './yolov8n.onnx?v=' + Date.now(), kind: 'yolov8n', label: 'Stage1 (local)', cacheMode: 'no-store' },
+          { url: './yolov8n.onnx?v=' + Date.now(), kind: 'yolo11n', label: 'YOLO11n 416px (Turbo)', cacheMode: 'no-store' },
+          { url: STAGE1_HF_FALLBACK_URL, kind: 'yolov8n', label: 'YOLOv8n 640px', cacheMode: 'default' },
           { url: STAGE1_HF_BUCKET_URL, kind: 'yolo11m', label: 'YOLO11m FP16', cacheMode: 'default' }
         ];
         const errs = [];
@@ -1754,6 +1755,13 @@
               state.stage1Session = res.session;
               state.stage1Backend = res.backend;
               state.stage1Kind = cand.kind;
+              try {
+                const s1Meta = res.session.inputMetadata;
+                const s1First = Array.isArray(s1Meta) ? s1Meta[0] : (s1Meta ? s1Meta[res.session.inputNames[0]] : null);
+                const s1Dims = s1First && (s1First.shape || s1First.dimensions);
+                const s1H = (Array.isArray(s1Dims) && s1Dims.length >= 4) ? Number(s1Dims[2]) : 640;
+                state.stage1InputSize = (Number.isFinite(s1H) && s1H >= 160 && s1H <= 1280) ? s1H : 640;
+              } catch (_) { state.stage1InputSize = 640; }
               updateEngineBadgeLabel();
               const prevNote = (errs.length > 0 && cand.kind !== 'yolo11m') ? (' [11m: ' + errs[0].slice(0, 40) + ']') : '';
               showToast('โหลด Stage 1: ' + cand.label + ' สำเร็จ (' + res.backend + ')' + prevNote, 'success');
@@ -1778,7 +1786,7 @@
         const sess = await ensureStage1YoloModel();
         if (!sess) return null;
         try {
-          const S = 640;
+          const S = state.stage1InputSize || 640;
           if (stage1Canvas.width !== S || stage1Canvas.height !== S) {
             stage1Canvas.width = S;
             stage1Canvas.height = S;
@@ -1900,7 +1908,7 @@
           const cleanRiders = applyNMS(riders, 0.65);
           cleanRiders.sort((a, b) => (b.w * b.h) - (a.w * a.h));
           state.lastStage1Count = cleanRiders.length;
-          state.lastStage1Engine = (state.stage1Kind === 'yolo11m' ? 'YOLO11m' : 'YOLOv8n');
+          state.lastStage1Engine = (state.stage1Kind === 'yolo11m' ? 'YOLO11m' : (state.stage1Kind === 'yolo11n' ? ('11n-' + state.stage1InputSize) : 'YOLOv8n'));
           const nextS1 = cleanRiders.slice(0, state.videoSyncPro ? 20 : 6);
           const nowS1 = performance.now();
           if (nextS1.length > 0 || (nowS1 - (state.lastStage1At || 0)) > 450) {
@@ -2478,23 +2486,26 @@
         const meetsFilter = state.saveOnlyViolation ? (noHelmetCount > 0) : hasAny;
         const now = Date.now();
         if (forceSave || (state.autoSave && meetsFilter && (now - state.lastSavedAt) >= state.cooldownSec * 1000)) {
-          saveSnapshotRecord(helmetCount, noHelmetCount, frozenSource, freshDets);
+          saveSnapshotRecord(helmetCount, noHelmetCount, frozenSource, freshDets, null, srcW, srcH);
           state.lastSavedAt = now;
         }
       }
 
-      function saveSnapshotRecord(helmet, noHelmet, sourceCanvas, detections, customSource) {
+      function saveSnapshotRecord(helmet, noHelmet, sourceCanvas, detections, customSource, coordW, coordH) {
         const srcEl = sourceCanvas || el.outputCanvas;
-        const srcW = srcEl.width || el.outputCanvas.width;
-        const srcH = srcEl.height || el.outputCanvas.height;
-        if (srcW === 0 || srcH === 0) return;
+        const imgW = srcEl.width || el.outputCanvas.width;
+        const imgH = srcEl.height || el.outputCanvas.height;
+        if (imgW === 0 || imgH === 0) return;
+        const cW = coordW || imgW;
+        const cH = coordH || imgH;
         const maxW = 720;
-        const s = Math.min(1, maxW / srcW);
-        saveCanvas.width = Math.round(srcW * s);
-        saveCanvas.height = Math.round(srcH * s);
-        saveCtx.drawImage(srcEl, 0, 0, saveCanvas.width, saveCanvas.height);
+        const outW = Math.round(imgW * Math.min(1, maxW / imgW));
+        const outH = Math.round(imgH * Math.min(1, maxW / imgW));
+        saveCanvas.width = outW;
+        saveCanvas.height = outH;
+        saveCtx.drawImage(srcEl, 0, 0, outW, outH);
         if (sourceCanvas && detections) {
-          drawBoxesOnCtx(saveCtx, srcW, srcH, detections, s);
+          drawBoxesOnCtx(saveCtx, cW, cH, detections, outW / cW);
         }
         const imageData = saveCanvas.toDataURL('image/jpeg', 0.78);
         const now = new Date();
@@ -2749,11 +2760,15 @@
       // ---------- Detection & Un-Zoomed Webcam ----------
       async function runDetectionOnSource(sourceEl, srcW, srcH, forceSave) {
         if (!srcW || !srcH) return;
-        if (freezeCanvas.width !== srcW || freezeCanvas.height !== srcH) {
-          freezeCanvas.width = srcW;
-          freezeCanvas.height = srcH;
+        const maxWorkW = state.videoSyncPro ? srcW : 960;
+        const fScale = Math.min(1, maxWorkW / srcW);
+        const workW = Math.max(1, Math.round(srcW * fScale));
+        const workH = Math.max(1, Math.round(srcH * fScale));
+        if (freezeCanvas.width !== workW || freezeCanvas.height !== workH) {
+          freezeCanvas.width = workW;
+          freezeCanvas.height = workH;
         }
-        freezeCtx.drawImage(sourceEl, 0, 0, srcW, srcH);
+        freezeCtx.drawImage(sourceEl, 0, 0, workW, workH);
         state.lastFreezeReady = true;
 
         const t0 = performance.now();
@@ -2761,7 +2776,7 @@
         if (state.engine === 'onnx') {
           if (state.onnxSession) {
             try {
-              const resDets = await detectWithOnnx(freezeCanvas, srcW, srcH);
+              const resDets = await detectWithOnnx(freezeCanvas, workW, workH);
               if (resDets === null) return;
               dets = resDets;
             } catch (onnxErr) {
@@ -2795,7 +2810,7 @@
           }
         } else if (state.engine === 'server') {
           try {
-            dets = await detectWithServerApi(freezeCanvas, srcW, srcH);
+            dets = await detectWithServerApi(freezeCanvas, workW, workH);
           } catch (err) {
             const msg = (err && err.name === 'AbortError') ? 'Timeout (เซิร์ฟเวอร์กำลังตื่น)' : ((err && err.message) ? err.message : 'เชื่อมต่อไม่สำเร็จ');
             el.inferenceMs.textContent = 'Server error';
@@ -2815,6 +2830,19 @@
         }
         if ((state.engine === 'onnx' || state.engine === 'server') && !state.twoStagePro) {
           dets = await filterRidersOnMotorcycle(freezeCanvas, dets);
+        }
+        if (fScale < 1) {
+          const invF = 1 / fScale;
+          dets = (dets || []).map((d) => ({
+            ...d,
+            x: d.x * invF, y: d.y * invF, w: d.w * invF, h: d.h * invF,
+            riderBox: d.riderBox ? { x: d.riderBox.x * invF, y: d.riderBox.y * invF, w: d.riderBox.w * invF, h: d.riderBox.h * invF } : null
+          }));
+          if (state.lastStage1Boxes && state.lastStage1Boxes.length) {
+            state.lastStage1Boxes = state.lastStage1Boxes.map((rb) => ({
+              ...rb, x: rb.x * invF, y: rb.y * invF, w: rb.w * invF, h: rb.h * invF
+            }));
+          }
         }
         drawAndProcess(freezeCanvas, srcW, srcH, dets, performance.now() - t0, forceSave);
       }
