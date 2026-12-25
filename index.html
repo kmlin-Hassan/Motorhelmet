@@ -1092,6 +1092,8 @@
         stage1InputBuf: null,
         stage1Backend: '',
         stage1Kind: '',
+        lastStage1Count: 0,
+        lastStage1Engine: '',
         cocoModel: null,
         cocoLoading: false,
         confThreshold: 0.35,
@@ -1449,7 +1451,7 @@
           state.onnxBackend = res.backend;
           state.onnxModelName = 'best.onnx';
           const detSize = autoDetectOnnxInputSize(res.session);
-          el.engineBadgeText.textContent = 'ONNX · ' + res.backend + ' · ' + detSize + 'px';
+          updateEngineBadgeLabel();
           el.onnxFileLabel.textContent = 'โหลดอัตโนมัติ: best.onnx (' + res.backend + ' · ' + detSize + 'px)';
           setModelStatus('best.onnx (' + res.backend + ' · ' + detSize + 'px)', 'ready');
           showToast('โหลด best.onnx สำเร็จ (' + res.backend + ' · ' + detSize + '×' + detSize + ')', 'success');
@@ -1471,7 +1473,7 @@
           state.onnxModelName = file.name;
           state.engine = 'onnx';
           const detSize = autoDetectOnnxInputSize(res.session);
-          el.engineBadgeText.textContent = 'ONNX · ' + res.backend + ' · ' + detSize + 'px';
+          updateEngineBadgeLabel();
           el.onnxFileLabel.textContent = file.name + ' (' + res.backend + ' · ' + detSize + 'px)';
           setModelStatus(file.name + ' (' + res.backend + ' · ' + detSize + 'px)', 'ready');
           showToast('โหลดโมเดล ' + file.name + ' สำเร็จ (' + res.backend + ' · ' + detSize + '×' + detSize + ')', 'success');
@@ -1661,30 +1663,37 @@
         }
       }
 
-      async function ensureStage1YoloModel() {
+      async function ensureStage1YoloModel(forceRetry) {
         if (state.stage1Session) return state.stage1Session;
-        if (state.stage1Loading || state.stage1Failed) return null;
+        if (state.stage1Loading) return null;
+        if (state.stage1Failed && !forceRetry) return null;
         if (!window.ort || !/^https?:/.test(window.location.protocol)) {
           state.stage1Failed = true;
           return null;
         }
         state.stage1Loading = true;
+        state.stage1Failed = false;
         try {
           const s1Url = './yolov8n.onnx?v=' + Date.now();
-          const headResp = await fetch(s1Url, { method: 'HEAD', cache: 'no-store' });
-          if (!headResp.ok) {
-            state.stage1Failed = true;
-            return null;
-          }
-          const res = await createFastOnnxSession(s1Url);
+          const resp = await fetch(s1Url, { cache: 'no-store' });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const ct = (resp.headers.get('content-type') || '').toLowerCase();
+          if (ct.includes('text/html')) throw new Error('ไม่พบไฟล์ (ได้หน้า HTML แทน)');
+          const buf = await resp.arrayBuffer();
+          if (!buf || buf.byteLength < 1000000) throw new Error('ไฟล์ไม่สมบูรณ์ (' + (buf ? buf.byteLength : 0) + ' B)');
+          const res = await createFastOnnxSession(buf);
           state.stage1Session = res.session;
           state.stage1Backend = res.backend;
           state.stage1Kind = 'yolov8n';
           updateEngineBadgeLabel();
           showToast('โหลด Stage 1: yolov8n.onnx สำเร็จ (' + res.backend + ')', 'success');
           return state.stage1Session;
-        } catch (_) {
+        } catch (err) {
           state.stage1Failed = true;
+          state.stage1Kind = 'coco-ssd';
+          updateEngineBadgeLabel();
+          const msg = (err && err.message) ? err.message : 'โหลดไม่ได้';
+          showToast('Stage 1 yolov8n.onnx โหลดไม่ขึ้น (' + msg + ') — ใช้ COCO-SSD แทน', 'warn');
           return null;
         } finally {
           state.stage1Loading = false;
@@ -1815,7 +1824,9 @@
           // Deduplicate heavily overlapping rider unions and prioritize largest/clearest riders
           const cleanRiders = applyNMS(riders, 0.65);
           cleanRiders.sort((a, b) => (b.w * b.h) - (a.w * a.h));
-          return cleanRiders.slice(0, 12);
+          state.lastStage1Count = cleanRiders.length;
+          state.lastStage1Engine = 'YOLOv8n';
+          return cleanRiders.slice(0, 6);
         } catch (_) {
           return null;
         }
@@ -1863,7 +1874,9 @@
               score: m.score
             });
           }
-          return riders;
+          state.lastStage1Count = riders.length;
+          state.lastStage1Engine = 'COCO-SSD';
+          return riders.slice(0, 6);
         } catch (_) {
           return null;
         }
@@ -1876,9 +1889,9 @@
         const stage2Conf = Math.max(0.20, state.confThreshold - 0.05);
         const results = [];
 
-        // Adaptive grid sizing: never waste resolution squeezing 1-2 riders into 1/6 of a 640px canvas
-        const maxPerBatch = (size <= 640) ? 4 : 6;
-        for (let start = 0; start < riders.length; start += maxPerBatch) {
+        // Strictly 1 ONNX pass per frame (up to 6 riders in adaptive 1x1 / 2x1 / 2x2 / 3x2 grid)
+        const maxPerBatch = 6;
+        for (let start = 0; start < Math.min(riders.length, maxPerBatch); start += maxPerBatch) {
           const chunk = riders.slice(start, start + maxPerBatch);
           const n = chunk.length;
           let cols = 1, rows = 1;
@@ -2160,7 +2173,7 @@
               tr.updatedAt = now;
             }
           });
-          this.tracks = this.tracks.filter((tr) => tr.missed <= 4);
+          this.tracks = this.tracks.filter((tr) => tr.missed <= 6);
 
           dets.forEach((d, di) => {
             if (matchedD.has(di)) return;
@@ -2185,7 +2198,7 @@
         getLive(srcW, srcH) {
           const now = performance.now();
           return this.tracks.map((tr) => {
-            const dt = Math.min(0.22, Math.max(0, (now - tr.updatedAt) / 1000));
+            const dt = Math.min(0.32, Math.max(0, (now - tr.updatedAt) / 1000));
             const gx = Math.max(0, Math.min(srcW - tr.w, tr.x + tr.vx * dt));
             const gy = Math.max(0, Math.min(srcH - tr.h, tr.y + tr.vy * dt));
             return {
@@ -2302,7 +2315,8 @@
 
         el.kpiHelmetLive.textContent = 'เฟรมล่าสุด: ' + helmetCount + ' คน';
         el.kpiNoHelmetLive.textContent = 'เฟรมล่าสุด: ' + noHelmetCount + ' คน';
-        el.lastFrameInfo.textContent = 'เฟรมล่าสุด: ใส่หมวก ' + helmetCount + ' คน · ไม่ใส่หมวก ' + noHelmetCount + ' คน';
+        const s1Hud = (state.engine === 'onnx' && state.twoStagePro && state.lastStage1Engine) ? (' [' + state.lastStage1Engine + ' เจอรถ ' + state.lastStage1Count + ' คัน]') : '';
+        el.lastFrameInfo.textContent = 'เฟรมล่าสุด: ใส่หมวก ' + helmetCount + ' คน · ไม่ใส่หมวก ' + noHelmetCount + ' คน' + s1Hud;
 
         if (noHelmetCount > 0) {
           el.kpiNoHelmetCard.classList.add('alert-ring');
@@ -3499,11 +3513,10 @@
         el.toggleTwoStagePro.addEventListener('change', (e) => {
           state.twoStagePro = e.target.checked;
           try { localStorage.setItem('motohelmet_two_stage', state.twoStagePro ? '1' : '0'); } catch (_) {}
-          if (state.twoStagePro) ensureStage1YoloModel();
+          if (state.twoStagePro) ensureStage1YoloModel(true);
           updateEngineBadgeLabel();
           showToast(state.twoStagePro ? 'เปิดโหมด 2-Stage Pro (ครอปโซนหัว 60% บน) แล้ว' : 'สลับกลับเป็นโหมด 1-Stage ปกติแล้ว', 'info');
         });
-        if (state.twoStagePro) ensureStage1YoloModel();
       }
       if (el.toggleSahiHighAngle) {
         el.toggleSahiHighAngle.checked = state.sahiHighAngle;
@@ -4185,6 +4198,8 @@
         state.records = saved;
         updateTotalsAndViews();
         await tryAutoLoadBestOnnx();
+        if (state.twoStagePro) await ensureStage1YoloModel(true);
+        updateEngineBadgeLabel();
         startWebcam();
       });
       refreshIcons();
