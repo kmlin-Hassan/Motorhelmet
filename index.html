@@ -1425,15 +1425,18 @@
           } catch (_) {}
         }
 
-        // 2) Try WebGL
-        try {
-          window.ort.env.wasm.proxy = false;
-          const sess = await window.ort.InferenceSession.create(cloneSrc(), {
-            executionProviders: ['webgl'],
-            graphOptimizationLevel: 'all'
-          });
-          return { session: sess, backend: 'WebGL' };
-        } catch (_) {}
+        // 2) Try WebGL (skip for >14 MB models to avoid mobile RAM spike & unsupported FP16 ops)
+        const srcBytes = (modelSource && modelSource.byteLength) ? modelSource.byteLength : 0;
+        if (srcBytes === 0 || srcBytes <= 14 * 1024 * 1024) {
+          try {
+            window.ort.env.wasm.proxy = false;
+            const sess = await window.ort.InferenceSession.create(cloneSrc(), {
+              executionProviders: ['webgl'],
+              graphOptimizationLevel: 'all'
+            });
+            return { session: sess, backend: 'WebGL' };
+          } catch (_) {}
+        }
 
         // 3) Fallback to WASM Worker
         try {
@@ -1708,6 +1711,7 @@
       }
 
       const STAGE1_HF_BUCKET_URL = 'https://huggingface.co/buckets/Gansandis/motohelmet-models-bucket/resolve/yolo11m_fp16.onnx';
+      const STAGE1_HF_FALLBACK_URL = 'https://huggingface.co/Kalray/yolov8/resolve/main/yolov8n.onnx';
 
       async function ensureStage1YoloModel(forceRetry) {
         if (state.stage1Session) return state.stage1Session;
@@ -1721,9 +1725,10 @@
         state.stage1Failed = false;
         const candidates = [
           { url: STAGE1_HF_BUCKET_URL, kind: 'yolo11m', label: 'YOLO11m FP16', cacheMode: 'default' },
-          { url: './yolov8n.onnx?v=' + Date.now(), kind: 'yolov8n', label: 'YOLOv8n (local)', cacheMode: 'no-store' }
+          { url: './yolov8n.onnx?v=' + Date.now(), kind: 'yolov8n', label: 'Stage1 (local)', cacheMode: 'no-store' },
+          { url: STAGE1_HF_FALLBACK_URL, kind: 'yolov8n', label: 'YOLOv8n FP32 (HF)', cacheMode: 'default' }
         ];
-        let lastErr = 'โหลดไม่ได้';
+        const errs = [];
         try {
           showToast('กำลังโหลด Stage 1: YOLO11m FP16 (38.5 MB)...', 'info');
           for (const cand of candidates) {
@@ -1739,20 +1744,19 @@
               state.stage1Backend = res.backend;
               state.stage1Kind = cand.kind;
               updateEngineBadgeLabel();
-              showToast('โหลด Stage 1: ' + cand.label + ' สำเร็จ (' + res.backend + ')', 'success');
+              const prevNote = (errs.length > 0 && cand.kind !== 'yolo11m') ? (' [11m: ' + errs[0].slice(0, 40) + ']') : '';
+              showToast('โหลด Stage 1: ' + cand.label + ' สำเร็จ (' + res.backend + ')' + prevNote, 'success');
               return state.stage1Session;
             } catch (e) {
-              lastErr = (e && e.message) ? e.message : String(e);
-              console.warn('[Stage1]', cand.label, 'failed:', lastErr);
-              if (cand.kind === 'yolo11m') {
-                showToast('YOLO11m โหลดไม่ผ่าน (' + lastErr.slice(0, 80) + ') — ใช้ตัวสำรองแทน', 'warn');
-              }
+              const msg = (e && e.message) ? e.message : String(e);
+              errs.push(cand.label + ': ' + msg);
+              console.warn('[Stage1]', cand.label, 'failed:', msg);
             }
           }
           state.stage1Failed = true;
           state.stage1Kind = 'coco-ssd';
           updateEngineBadgeLabel();
-          showToast('Stage 1 โหลดไม่ขึ้น (' + lastErr + ') — ใช้ COCO-SSD แทน', 'warn');
+          showToast('Stage 1 โหลดไม่ขึ้น (' + errs[0].slice(0, 90) + ') — ใช้ COCO-SSD แทน', 'warn');
           return null;
         } finally {
           state.stage1Loading = false;
