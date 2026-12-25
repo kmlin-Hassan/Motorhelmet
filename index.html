@@ -1665,12 +1665,14 @@
         const sizeTxt = (state.onnxInputSize || 640) + 'px';
         const backendTxt = state.onnxBackend || 'ONNX';
         if (state.twoStagePro) {
-          const s1Tag = state.stage1Session ? '2-Stage YOLOv8n' : '2-Stage Pro';
+          const s1Tag = state.stage1Session ? (state.stage1Kind === 'yolo11m' ? '2-Stage YOLO11m' : '2-Stage YOLOv8n') : '2-Stage Pro';
           el.engineBadgeText.textContent = s1Tag + ' · ' + backendTxt + ' · ' + sizeTxt;
         } else {
           el.engineBadgeText.textContent = 'ONNX · ' + backendTxt + ' · ' + sizeTxt;
         }
       }
+
+      const STAGE1_HF_BUCKET_URL = 'https://huggingface.co/buckets/Gansandis/motohelmet-models-bucket/resolve/yolo11m_fp16.onnx';
 
       async function ensureStage1YoloModel(forceRetry) {
         if (state.stage1Session) return state.stage1Session;
@@ -1682,27 +1684,36 @@
         }
         state.stage1Loading = true;
         state.stage1Failed = false;
+        const candidates = [
+          { url: STAGE1_HF_BUCKET_URL, kind: 'yolo11m', label: 'YOLO11m FP16', cacheMode: 'default' },
+          { url: './yolov8n.onnx?v=' + Date.now(), kind: 'yolov8n', label: 'YOLOv8n (local)', cacheMode: 'no-store' }
+        ];
+        let lastErr = 'โหลดไม่ได้';
         try {
-          const s1Url = './yolov8n.onnx?v=' + Date.now();
-          const resp = await fetch(s1Url, { cache: 'no-store' });
-          if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          const ct = (resp.headers.get('content-type') || '').toLowerCase();
-          if (ct.includes('text/html')) throw new Error('ไม่พบไฟล์ (ได้หน้า HTML แทน)');
-          const buf = await resp.arrayBuffer();
-          if (!buf || buf.byteLength < 1000000) throw new Error('ไฟล์ไม่สมบูรณ์ (' + (buf ? buf.byteLength : 0) + ' B)');
-          const res = await createFastOnnxSession(buf);
-          state.stage1Session = res.session;
-          state.stage1Backend = res.backend;
-          state.stage1Kind = 'yolov8n';
-          updateEngineBadgeLabel();
-          showToast('โหลด Stage 1: yolov8n.onnx สำเร็จ (' + res.backend + ')', 'success');
-          return state.stage1Session;
-        } catch (err) {
+          showToast('กำลังโหลด Stage 1: YOLO11m FP16 (38.5 MB)...', 'info');
+          for (const cand of candidates) {
+            try {
+              const resp = await fetch(cand.url, { cache: cand.cacheMode });
+              if (!resp.ok) throw new Error('HTTP ' + resp.status);
+              const ct = (resp.headers.get('content-type') || '').toLowerCase();
+              if (ct.includes('text/html')) throw new Error('ได้หน้า HTML แทนไฟล์ .onnx');
+              const buf = await resp.arrayBuffer();
+              if (!buf || buf.byteLength < 1000000) throw new Error('ไฟล์ไม่สมบูรณ์ (' + (buf ? buf.byteLength : 0) + ' B)');
+              const res = await createFastOnnxSession(buf);
+              state.stage1Session = res.session;
+              state.stage1Backend = res.backend;
+              state.stage1Kind = cand.kind;
+              updateEngineBadgeLabel();
+              showToast('โหลด Stage 1: ' + cand.label + ' สำเร็จ (' + res.backend + ')', 'success');
+              return state.stage1Session;
+            } catch (e) {
+              lastErr = (e && e.message) ? e.message : String(e);
+            }
+          }
           state.stage1Failed = true;
           state.stage1Kind = 'coco-ssd';
           updateEngineBadgeLabel();
-          const msg = (err && err.message) ? err.message : 'โหลดไม่ได้';
-          showToast('Stage 1 yolov8n.onnx โหลดไม่ขึ้น (' + msg + ') — ใช้ COCO-SSD แทน', 'warn');
+          showToast('Stage 1 โหลดไม่ขึ้น (' + lastErr + ') — ใช้ COCO-SSD แทน', 'warn');
           return null;
         } finally {
           state.stage1Loading = false;
@@ -1834,7 +1845,7 @@
           const cleanRiders = applyNMS(riders, 0.65);
           cleanRiders.sort((a, b) => (b.w * b.h) - (a.w * a.h));
           state.lastStage1Count = cleanRiders.length;
-          state.lastStage1Engine = 'YOLOv8n';
+          state.lastStage1Engine = (state.stage1Kind === 'yolo11m' ? 'YOLO11m' : 'YOLOv8n');
           return cleanRiders.slice(0, state.videoSyncPro ? 20 : 6);
         } catch (_) {
           return null;
