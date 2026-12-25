@@ -1479,30 +1479,40 @@
         return state.onnxInputSize;
       }
 
+      const STAGE2_HF_FP32_URL = 'https://huggingface.co/buckets/Gansandis/motohelmet-models-bucket/resolve/best_v5_640_fp32.onnx';
+
       async function tryAutoLoadBestOnnx() {
         if (!window.ort || !/^https?:/.test(window.location.protocol)) {
           setModelStatus('รอไฟล์ best.onnx', 'idle');
           return false;
         }
-        try {
-          const bustUrl = './best.onnx?v=' + Date.now();
-          const resp = await fetch(bustUrl, { method: 'HEAD', cache: 'no-store' });
-          if (!resp.ok) { setModelStatus('รอไฟล์ best.onnx', 'idle'); return false; }
-          setModelStatus('กำลังโหลด best.onnx...', 'loading');
-          const res = await createFastOnnxSession(bustUrl);
-          state.onnxSession = res.session;
-          state.onnxBackend = res.backend;
-          state.onnxModelName = 'best.onnx';
-          const detSize = autoDetectOnnxInputSize(res.session);
-          updateEngineBadgeLabel();
-          el.onnxFileLabel.textContent = 'โหลดอัตโนมัติ: best.onnx (' + res.backend + ' · ' + detSize + 'px)';
-          setModelStatus('best.onnx (' + res.backend + ' · ' + detSize + 'px)', 'ready');
-          showToast('โหลด best.onnx สำเร็จ (' + res.backend + ' · ' + detSize + '×' + detSize + ')', 'success');
-          return true;
-        } catch (_) {
-          setModelStatus('รอไฟล์ best.onnx', 'idle');
-          return false;
+        const candidates = [
+          { url: STAGE2_HF_FP32_URL, name: 'best_v5_640_fp32.onnx', label: 'best.onnx (FP32 GPU)', cacheMode: 'default' },
+          { url: './best.onnx?v=' + Date.now(), name: 'best.onnx', label: 'best.onnx', cacheMode: 'no-store' }
+        ];
+        setModelStatus('กำลังโหลด best.onnx...', 'loading');
+        for (const cand of candidates) {
+          try {
+            const resp = await fetch(cand.url, { cache: cand.cacheMode, mode: 'cors', referrerPolicy: 'no-referrer' });
+            if (!resp.ok) continue;
+            const ct = (resp.headers.get('content-type') || '').toLowerCase();
+            if (ct.includes('text/html')) continue;
+            const buf = await resp.arrayBuffer();
+            if (!buf || buf.byteLength < 1000000) continue;
+            const res = await createFastOnnxSession(buf);
+            state.onnxSession = res.session;
+            state.onnxBackend = res.backend;
+            state.onnxModelName = cand.name;
+            const detSize = autoDetectOnnxInputSize(state.onnxSession);
+            updateEngineBadgeLabel();
+            el.onnxFileLabel.textContent = 'โหลดอัตโนมัติ: ' + cand.label + ' (' + res.backend + ' · ' + detSize + 'px)';
+            setModelStatus(cand.label + ' (' + res.backend + ' · ' + detSize + 'px)', 'ready');
+            showToast('โหลด ' + cand.label + ' สำเร็จ (' + res.backend + ' · ' + detSize + '×' + detSize + ')', 'success');
+            return true;
+          } catch (_) {}
         }
+        setModelStatus('รอไฟล์ best.onnx', 'idle');
+        return false;
       }
 
       async function loadOnnxFromFile(file) {
@@ -2312,7 +2322,7 @@
         const fontSize = Math.max(12, Math.round(drawW / 58));
         const lw = Math.max(2, Math.round(drawW / 270));
         const activeTracker = trackerObj || stickyTracker;
-        const s1Fresh = !useLiveGlide || ((performance.now() - (state.lastStage1At || 0)) <= 1200);
+        const s1Fresh = !useLiveGlide || (state.videoSyncPro && (performance.now() - (state.lastStage1At || 0)) <= 1200);
         if (state.twoStagePro && state.lastStage1Boxes && state.lastStage1Boxes.length && !trackerObj && s1Fresh) {
           targetCtx.save();
           targetCtx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
@@ -3138,7 +3148,7 @@
                   el.outputCanvas.height = vh;
                 }
                 ctx.drawImage(el.webcamVideo, 0, 0, vw, vh);
-                if (state.latestDetections.length > 0) {
+                if (stickyTracker.tracks.length > 0 || state.latestDetections.length > 0) {
                   drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1, true);
                 }
                 renderFrames++;
@@ -3351,7 +3361,7 @@
                 el.outputCanvas.height = vh;
               }
               ctx.drawImage(v, 0, 0, vw, vh);
-              if (state.latestDetections.length > 0) {
+              if (stickyTracker.tracks.length > 0 || state.latestDetections.length > 0) {
                 drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1, true);
               }
               if (isFinite(v.duration) && v.duration > 0) {
