@@ -1378,11 +1378,17 @@
         window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
         window.ort.env.wasm.simd = true;
 
-        // 1) Try WebGPU first (GPU-accelerated on modern Android Chrome / Desktop; proxy must be false)
+        const cloneSrc = () => {
+          if (modelSource instanceof ArrayBuffer) return new Uint8Array(modelSource.slice(0));
+          if (ArrayBuffer.isView(modelSource)) return new Uint8Array(modelSource.buffer.slice(modelSource.byteOffset, modelSource.byteOffset + modelSource.byteLength));
+          return modelSource;
+        };
+
+        // 1) Try WebGPU first
         if (typeof navigator !== 'undefined' && navigator.gpu) {
           try {
             window.ort.env.wasm.proxy = false;
-            const sess = await window.ort.InferenceSession.create(modelSource, {
+            const sess = await window.ort.InferenceSession.create(cloneSrc(), {
               executionProviders: ['webgpu'],
               graphOptimizationLevel: 'all'
             });
@@ -1390,27 +1396,27 @@
           } catch (_) {}
         }
 
-        // 2) Try WebGL (GPU fallback for older mobile GPUs)
+        // 2) Try WebGL
         try {
           window.ort.env.wasm.proxy = false;
-          const sess = await window.ort.InferenceSession.create(modelSource, {
+          const sess = await window.ort.InferenceSession.create(cloneSrc(), {
             executionProviders: ['webgl'],
             graphOptimizationLevel: 'all'
           });
           return { session: sess, backend: 'WebGL' };
         } catch (_) {}
 
-        // 3) Fallback to WASM inside a background Web Worker (keeps camera UI 30-60 FPS)
+        // 3) Fallback to WASM Worker
         try {
           window.ort.env.wasm.proxy = true;
-          const sess = await window.ort.InferenceSession.create(modelSource, {
+          const sess = await window.ort.InferenceSession.create(cloneSrc(), {
             executionProviders: ['wasm'],
             graphOptimizationLevel: 'all'
           });
           return { session: sess, backend: 'WASM-Worker' };
         } catch (_) {
           window.ort.env.wasm.proxy = false;
-          const sess = await window.ort.InferenceSession.create(modelSource, {
+          const sess = await window.ort.InferenceSession.create(cloneSrc(), {
             executionProviders: ['wasm'],
             graphOptimizationLevel: 'all'
           });
@@ -1708,6 +1714,10 @@
               return state.stage1Session;
             } catch (e) {
               lastErr = (e && e.message) ? e.message : String(e);
+              console.warn('[Stage1]', cand.label, 'failed:', lastErr);
+              if (cand.kind === 'yolo11m') {
+                showToast('YOLO11m โหลดไม่ผ่าน (' + lastErr.slice(0, 80) + ') — ใช้ตัวสำรองแทน', 'warn');
+              }
             }
           }
           state.stage1Failed = true;
