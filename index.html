@@ -1086,6 +1086,12 @@
         twoStagePro: (localStorage.getItem('motohelmet_two_stage') !== '0'),
         onnxBackend: '',
         onnxInputBuf: null,
+        stage1Session: null,
+        stage1Loading: false,
+        stage1Failed: false,
+        stage1InputBuf: null,
+        stage1Backend: '',
+        stage1Kind: '',
         cocoModel: null,
         cocoLoading: false,
         confThreshold: 0.35,
@@ -1640,25 +1646,148 @@
 
       const tileCanvas = document.createElement('canvas');
       const tileCtx = tileCanvas.getContext('2d', { willReadFrequently: true });
+      const stage1Canvas = document.createElement('canvas');
+      const stage1Ctx = stage1Canvas.getContext('2d', { willReadFrequently: true });
 
-      async function detectStage1Riders(sourceEl, srcW, srcH) {
-        const bikeModel = await ensureBikeFilterModel();
-        if (!bikeModel) return null;
+      function updateEngineBadgeLabel() {
+        if (!el.engineBadgeText) return;
+        const sizeTxt = (state.onnxInputSize || 640) + 'px';
+        const backendTxt = state.onnxBackend || 'ONNX';
+        if (state.twoStagePro) {
+          const s1Tag = state.stage1Session ? '2-Stage YOLOv8n' : '2-Stage Pro';
+          el.engineBadgeText.textContent = s1Tag + ' · ' + backendTxt + ' · ' + sizeTxt;
+        } else {
+          el.engineBadgeText.textContent = 'ONNX · ' + backendTxt + ' · ' + sizeTxt;
+        }
+      }
+
+      async function ensureStage1YoloModel() {
+        if (state.stage1Session) return state.stage1Session;
+        if (state.stage1Loading || state.stage1Failed) return null;
+        if (!window.ort || !/^https?:/.test(window.location.protocol)) {
+          state.stage1Failed = true;
+          return null;
+        }
+        state.stage1Loading = true;
         try {
-          const preds = await bikeModel.detect(sourceEl, 25, 0.22);
-          const motos = preds.filter((p) => p.class === 'motorcycle');
-          const persons = preds.filter((p) => p.class === 'person');
+          const s1Url = './yolov8n.onnx?v=' + Date.now();
+          const headResp = await fetch(s1Url, { method: 'HEAD', cache: 'no-store' });
+          if (!headResp.ok) {
+            state.stage1Failed = true;
+            return null;
+          }
+          const res = await createFastOnnxSession(s1Url);
+          state.stage1Session = res.session;
+          state.stage1Backend = res.backend;
+          state.stage1Kind = 'yolov8n';
+          updateEngineBadgeLabel();
+          showToast('โหลด Stage 1: yolov8n.onnx สำเร็จ (' + res.backend + ')', 'success');
+          return state.stage1Session;
+        } catch (_) {
+          state.stage1Failed = true;
+          return null;
+        } finally {
+          state.stage1Loading = false;
+        }
+      }
+
+      async function detectStage1WithYolo(sourceEl, srcW, srcH) {
+        const sess = await ensureStage1YoloModel();
+        if (!sess) return null;
+        try {
+          const S = 640;
+          if (stage1Canvas.width !== S || stage1Canvas.height !== S) {
+            stage1Canvas.width = S;
+            stage1Canvas.height = S;
+          }
+          const r = Math.min(S / srcW, S / srcH);
+          const nw = Math.max(1, Math.round(srcW * r));
+          const nh = Math.max(1, Math.round(srcH * r));
+          const ox = Math.floor((S - nw) / 2);
+          const oy = Math.floor((S - nh) / 2);
+
+          stage1Ctx.fillStyle = '#727272';
+          stage1Ctx.fillRect(0, 0, S, S);
+          stage1Ctx.drawImage(sourceEl, 0, 0, srcW, srcH, ox, oy, nw, nh);
+
+          const imgData = stage1Ctx.getImageData(0, 0, S, S).data;
+          const area = S * S;
+          if (!state.stage1InputBuf || state.stage1InputBuf.length !== 3 * area) {
+            state.stage1InputBuf = new Float32Array(3 * area);
+          }
+          const buf = state.stage1InputBuf;
+          const inv255 = 1 / 255;
+          for (let i = 0, p = 0; i < area; i++, p += 4) {
+            buf[i] = imgData[p] * inv255;
+            buf[area + i] = imgData[p + 1] * inv255;
+            buf[area * 2 + i] = imgData[p + 2] * inv255;
+          }
+
+          const tensor = new window.ort.Tensor('float32', buf, [1, 3, S, S]);
+          const outputs = await sess.run({ [sess.inputNames[0]]: tensor });
+          const output = outputs[sess.outputNames[0]];
+          const dims = output.dims;
+          const data = (typeof output.getData === 'function') ? await output.getData() : output.data;
+
+          const rawMotos = [];
+          const rawBikes = [];
+          const rawPersons = [];
+
+          if (dims.length === 3) {
+            const d1 = dims[1], d2 = dims[2];
+            const transposed = d1 < d2;
+            const colsN = transposed ? d1 : d2;
+            const rowsN = transposed ? d2 : d1;
+            // COCO class IDs: 0=person, 1=bicycle, 3=motorcycle
+            const minMotoConf = 0.15;
+            const minBikeConf = 0.22;
+            const minPersonConf = 0.20;
+
+            for (let i = 0; i < rowsN; i++) {
+              const sPerson = transposed ? data[4 * rowsN + i] : data[i * colsN + 4];
+              const sBike = transposed ? data[5 * rowsN + i] : data[i * colsN + 5];
+              const sMoto = transposed ? data[7 * rowsN + i] : data[i * colsN + 7];
+
+              let cls = -1, bestS = 0;
+              if (sMoto >= minMotoConf && sMoto >= bestS) { cls = 3; bestS = sMoto; }
+              if (sBike >= minBikeConf && sBike > bestS) { cls = 1; bestS = sBike; }
+              if (sPerson >= minPersonConf && sPerson > bestS) { cls = 0; bestS = sPerson; }
+              if (cls < 0) continue;
+
+              const cx = transposed ? data[i] : data[i * colsN];
+              const cy = transposed ? data[rowsN + i] : data[i * colsN + 1];
+              const bw = transposed ? data[2 * rowsN + i] : data[i * colsN + 2];
+              const bh = transposed ? data[3 * rowsN + i] : data[i * colsN + 3];
+
+              const x = Math.max(0, (cx - bw / 2 - ox) / r);
+              const y = Math.max(0, (cy - bh / 2 - oy) / r);
+              const w = Math.min(srcW - x, bw / r);
+              const h = Math.min(srcH - y, bh / r);
+              if (w < 14 || h < 14) continue;
+
+              const box = { x, y, w, h, score: bestS, classId: cls };
+              if (cls === 3) rawMotos.push(box);
+              else if (cls === 1) rawBikes.push(box);
+              else rawPersons.push(box);
+            }
+          }
+          try { if (typeof tensor.dispose === 'function') tensor.dispose(); } catch (_) {}
+          try { if (typeof output.dispose === 'function') output.dispose(); } catch (_) {}
+
+          const motos = applyNMS(rawMotos, 0.50);
+          const bikes = applyNMS(rawBikes, 0.50);
+          const persons = applyNMS(rawPersons, 0.50);
+
           const riders = [];
-          for (const m of motos) {
-            const [mx, my, mw, mh] = m.bbox;
-            if (mw < 20 || mh < 20) continue;
+          const pairVehicle = (veh, requirePerson) => {
+            const mx = veh.x, my = veh.y, mw = veh.w, mh = veh.h;
             let ux1 = mx, uy1 = my, ux2 = mx + mw, uy2 = my + mh;
             let hasPerson = false;
             for (const p of persons) {
-              const [px, py, pw, ph] = p.bbox;
+              const px = p.x, py = p.y, pw = p.w, ph = p.h;
               const px2 = px + pw, py2 = py + ph;
               const ovX = Math.max(0, Math.min(ux2, px2) - Math.max(ux1, px));
-              if ((ovX / Math.max(1, Math.min(mw, pw)) > 0.22) && (py2 >= my - 0.25 * mh) && (py <= my + mh)) {
+              if ((ovX / Math.max(1, Math.min(mw, pw)) > 0.18) && (py2 >= my - 0.30 * mh) && (py <= my + mh * 1.05)) {
                 ux1 = Math.min(ux1, px);
                 uy1 = Math.min(uy1, py);
                 ux2 = Math.max(ux2, px2);
@@ -1666,7 +1795,65 @@
                 hasPerson = true;
               }
             }
-            if (!hasPerson) uy1 = Math.max(0, my - 0.55 * mh);
+            if (requirePerson && !hasPerson) return;
+            if (!hasPerson) uy1 = Math.max(0, my - 0.60 * mh);
+            uy1 = Math.max(0, uy1 - 0.08 * (uy2 - uy1));
+            const rx = Math.max(0, ux1);
+            const ry = Math.max(0, uy1);
+            riders.push({
+              x: rx,
+              y: ry,
+              w: Math.min(srcW - rx, ux2 - rx),
+              h: Math.min(srcH - ry, uy2 - ry),
+              score: veh.score
+            });
+          };
+
+          motos.forEach((m) => pairVehicle(m, false));
+          bikes.forEach((b) => pairVehicle(b, true));
+
+          // Deduplicate heavily overlapping rider unions and prioritize largest/clearest riders
+          const cleanRiders = applyNMS(riders, 0.65);
+          cleanRiders.sort((a, b) => (b.w * b.h) - (a.w * a.h));
+          return cleanRiders.slice(0, 12);
+        } catch (_) {
+          return null;
+        }
+      }
+
+      async function detectStage1Riders(sourceEl, srcW, srcH) {
+        // 1) Prefer fast YOLOv8n ONNX Stage-1 (same 640px accuracy as Python/Colab script)
+        if (!state.stage1Failed) {
+          const yoloRiders = await detectStage1WithYolo(sourceEl, srcW, srcH);
+          if (yoloRiders !== null) return yoloRiders;
+        }
+        // 2) Graceful fallback to COCO-SSD if yolov8n.onnx is not hosted alongside index.html
+        const bikeModel = await ensureBikeFilterModel();
+        if (!bikeModel) return null;
+        try {
+          const preds = await bikeModel.detect(sourceEl, 25, 0.16);
+          const motos = preds.filter((p) => p.class === 'motorcycle' || p.class === 'bicycle');
+          const persons = preds.filter((p) => p.class === 'person');
+          const riders = [];
+          for (const m of motos) {
+            const [mx, my, mw, mh] = m.bbox;
+            if (mw < 16 || mh < 16) continue;
+            let ux1 = mx, uy1 = my, ux2 = mx + mw, uy2 = my + mh;
+            let hasPerson = false;
+            for (const p of persons) {
+              const [px, py, pw, ph] = p.bbox;
+              const px2 = px + pw, py2 = py + ph;
+              const ovX = Math.max(0, Math.min(ux2, px2) - Math.max(ux1, px));
+              if ((ovX / Math.max(1, Math.min(mw, pw)) > 0.18) && (py2 >= my - 0.30 * mh) && (py <= my + mh)) {
+                ux1 = Math.min(ux1, px);
+                uy1 = Math.min(uy1, py);
+                ux2 = Math.max(ux2, px2);
+                uy2 = Math.max(uy2, py2);
+                hasPerson = true;
+              }
+            }
+            if (m.class === 'bicycle' && !hasPerson) continue;
+            if (!hasPerson) uy1 = Math.max(0, my - 0.60 * mh);
             uy1 = Math.max(0, uy1 - 0.08 * (uy2 - uy1));
             riders.push({
               x: Math.max(0, ux1),
@@ -1684,28 +1871,40 @@
 
       async function runOnnxTwoStageTiled(sourceEl, riders, fullW, fullH) {
         const size = state.onnxInputSize;
-        const cols = 3, rows = 2;
-        const cellW = Math.floor(size / cols);
-        const cellH = Math.floor(size / rows);
         const classNames = el.onnxClassesInput.value.split(',').map((s) => s.trim()).filter(Boolean);
+        // Inside verified rider crops, allow slightly softer threshold so small/fast heads aren't dropped
+        const stage2Conf = Math.max(0.20, state.confThreshold - 0.05);
         const results = [];
 
-        for (let start = 0; start < riders.length; start += 6) {
-          const chunk = riders.slice(start, start + 6);
-          tileCanvas.width = size;
-          tileCanvas.height = size;
+        // Adaptive grid sizing: never waste resolution squeezing 1-2 riders into 1/6 of a 640px canvas
+        const maxPerBatch = (size <= 640) ? 4 : 6;
+        for (let start = 0; start < riders.length; start += maxPerBatch) {
+          const chunk = riders.slice(start, start + maxPerBatch);
+          const n = chunk.length;
+          let cols = 1, rows = 1;
+          if (n === 1) { cols = 1; rows = 1; }
+          else if (n === 2) { cols = 2; rows = 1; }
+          else if (n <= 4) { cols = 2; rows = 2; }
+          else { cols = 3; rows = 2; }
+
+          const cellW = Math.floor(size / cols);
+          const cellH = Math.floor(size / rows);
+          if (tileCanvas.width !== size || tileCanvas.height !== size) {
+            tileCanvas.width = size;
+            tileCanvas.height = size;
+          }
           tileCtx.fillStyle = '#727272';
           tileCtx.fillRect(0, 0, size, size);
 
           const meta = [];
           chunk.forEach((rb, idx) => {
-            // Crop TOP 60% of rider+motorcycle box (head + shoulders -> eliminates license plates!)
-            const cx1 = Math.max(0, Math.floor(rb.x - 0.10 * rb.w));
-            const cy1 = Math.max(0, Math.floor(rb.y - 0.08 * rb.h));
-            const cx2 = Math.min(fullW, Math.ceil(rb.x + rb.w * 1.10));
-            const cy2 = Math.min(fullH, Math.ceil(rb.y + rb.h * 0.62));
+            // Crop TOP 65% of rider+motorcycle box (head + shoulders -> eliminates license plates!)
+            const cx1 = Math.max(0, Math.floor(rb.x - 0.12 * rb.w));
+            const cy1 = Math.max(0, Math.floor(rb.y - 0.10 * rb.h));
+            const cx2 = Math.min(fullW, Math.ceil(rb.x + rb.w * 1.12));
+            const cy2 = Math.min(fullH, Math.ceil(rb.y + rb.h * 0.65));
             const cw = cx2 - cx1, ch = cy2 - cy1;
-            if (cw < 16 || ch < 16) { meta.push(null); return; }
+            if (cw < 14 || ch < 14) { meta.push(null); return; }
             const r = Math.min(cellW / cw, cellH / ch);
             const nw = Math.max(1, Math.round(cw * r));
             const nh = Math.max(1, Math.round(ch * r));
@@ -1748,7 +1947,7 @@
                   const v = transposed ? data[(4 + c) * rowsN + i] : data[i * colsN + (4 + c)];
                   if (v > bestS) { bestS = v; bestC = c; }
                 }
-                if (bestS < state.confThreshold) continue;
+                if (bestS < stage2Conf) continue;
                 const cx = transposed ? data[i] : data[i * colsN];
                 const cy = transposed ? data[rowsN + i] : data[i * colsN + 1];
                 const bw = transposed ? data[2 * rowsN + i] : data[i * colsN + 2];
@@ -3300,11 +3499,11 @@
         el.toggleTwoStagePro.addEventListener('change', (e) => {
           state.twoStagePro = e.target.checked;
           try { localStorage.setItem('motohelmet_two_stage', state.twoStagePro ? '1' : '0'); } catch (_) {}
-          if (state.twoStagePro) ensureBikeFilterModel();
-          el.engineBadgeText.textContent = (state.twoStagePro ? '2-Stage Pro · ' : 'ONNX · ') + (state.onnxBackend || 'ONNX') + ' · ' + state.onnxInputSize + 'px';
+          if (state.twoStagePro) ensureStage1YoloModel();
+          updateEngineBadgeLabel();
           showToast(state.twoStagePro ? 'เปิดโหมด 2-Stage Pro (ครอปโซนหัว 60% บน) แล้ว' : 'สลับกลับเป็นโหมด 1-Stage ปกติแล้ว', 'info');
         });
-        if (state.twoStagePro) ensureBikeFilterModel();
+        if (state.twoStagePro) ensureStage1YoloModel();
       }
       if (el.toggleSahiHighAngle) {
         el.toggleSahiHighAngle.checked = state.sahiHighAngle;
