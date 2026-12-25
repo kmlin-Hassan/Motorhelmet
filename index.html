@@ -1377,9 +1377,36 @@
       }
 
       // ---------- Model Loaders ----------
+      async function probeOnnxSession(sess, checkNaN) {
+        const inName = sess.inputNames[0];
+        const meta = sess.inputMetadata;
+        const first = Array.isArray(meta) ? meta[0] : (meta ? meta[inName] : null);
+        const dims = first && (first.shape || first.dimensions);
+        const s = (Array.isArray(dims) && dims.length >= 4 && Number(dims[2]) >= 160 && Number(dims[2]) <= 1280) ? Number(dims[2]) : 640;
+        const probe = new window.ort.Tensor('float32', new Float32Array(3 * s * s), [1, 3, s, s]);
+        let pout = null;
+        try {
+          pout = await sess.run({ [inName]: probe });
+          const outT = pout[sess.outputNames[0]];
+          if (checkNaN && outT) {
+            const pdata = (typeof outT.getData === 'function') ? await outT.getData() : outT.data;
+            const checkLen = Math.min(pdata.length, 4096);
+            for (let k = 0; k < checkLen; k++) {
+              if (!Number.isFinite(pdata[k])) {
+                throw new Error('NaN/Inf output');
+              }
+            }
+          }
+          try { if (outT && typeof outT.dispose === 'function') outT.dispose(); } catch (_) {}
+        } finally {
+          try { if (typeof probe.dispose === 'function') probe.dispose(); } catch (_) {}
+        }
+      }
+
       async function createFastOnnxSession(modelSource) {
         window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
         window.ort.env.wasm.simd = true;
+        window.ort.env.wasm.proxy = false;
 
         const cloneSrc = () => {
           if (modelSource instanceof ArrayBuffer) return new Uint8Array(modelSource.slice(0));
@@ -1387,73 +1414,29 @@
           return modelSource;
         };
 
-        // 1) Try WebGPU first
+        // 1) Try WebGPU first (with mandatory 1-shot run + NaN/Inf probe)
         if (typeof navigator !== 'undefined' && navigator.gpu) {
+          let sess = null;
           try {
-            window.ort.env.wasm.proxy = false;
-            const sess = await window.ort.InferenceSession.create(cloneSrc(), {
+            sess = await window.ort.InferenceSession.create(cloneSrc(), {
               executionProviders: ['webgpu'],
               graphOptimizationLevel: 'all'
             });
-            // Verify WebGPU does not silently output NaN on FP16 graphs (Apple Metal WebGPU safety check)
-            try {
-              const inName = sess.inputNames[0];
-              const meta = sess.inputMetadata;
-              const first = Array.isArray(meta) ? meta[0] : (meta ? meta[inName] : null);
-              const dims = first && (first.shape || first.dimensions);
-              const s = (Array.isArray(dims) && dims.length >= 4 && Number(dims[2]) >= 160) ? Number(dims[2]) : 640;
-              const probe = new window.ort.Tensor('float32', new Float32Array(3 * s * s), [1, 3, s, s]);
-              const pout = await sess.run({ [inName]: probe });
-              const outT = pout[sess.outputNames[0]];
-              const pdata = (typeof outT.getData === 'function') ? await outT.getData() : outT.data;
-              let hasNaN = false;
-              const checkLen = Math.min(pdata.length, 4096);
-              for (let k = 0; k < checkLen; k++) {
-                if (!Number.isFinite(pdata[k])) { hasNaN = true; break; }
-              }
-              try { probe.dispose(); } catch (_) {}
-              try { outT.dispose(); } catch (_) {}
-              if (hasNaN) {
-                console.warn('[ORT] WebGPU produced NaN/Inf on probe — falling back to WASM');
-                try { await sess.release(); } catch (_) {}
-                throw new Error('WebGPU NaN output');
-              }
-            } catch (probeErr) {
-              if (String(probeErr).includes('WebGPU NaN')) throw probeErr;
-            }
+            await probeOnnxSession(sess, true);
             return { session: sess, backend: 'WebGPU' };
-          } catch (_) {}
+          } catch (gpuErr) {
+            console.warn('[ORT] WebGPU failed/probe rejected — falling back to WASM:', gpuErr && gpuErr.message ? gpuErr.message : gpuErr);
+            if (sess) { try { await sess.release(); } catch (_) {} }
+          }
         }
 
-        // 2) Try WebGL (skip for >14 MB models to avoid mobile RAM spike & unsupported FP16 ops)
-        const srcBytes = (modelSource && modelSource.byteLength) ? modelSource.byteLength : 0;
-        if (srcBytes === 0 || srcBytes <= 14 * 1024 * 1024) {
-          try {
-            window.ort.env.wasm.proxy = false;
-            const sess = await window.ort.InferenceSession.create(cloneSrc(), {
-              executionProviders: ['webgl'],
-              graphOptimizationLevel: 'all'
-            });
-            return { session: sess, backend: 'WebGL' };
-          } catch (_) {}
-        }
-
-        // 3) Fallback to WASM Worker
-        try {
-          window.ort.env.wasm.proxy = true;
-          const sess = await window.ort.InferenceSession.create(cloneSrc(), {
-            executionProviders: ['wasm'],
-            graphOptimizationLevel: 'all'
-          });
-          return { session: sess, backend: 'WASM-Worker' };
-        } catch (_) {
-          window.ort.env.wasm.proxy = false;
-          const sess = await window.ort.InferenceSession.create(cloneSrc(), {
-            executionProviders: ['wasm'],
-            graphOptimizationLevel: 'all'
-          });
-          return { session: sess, backend: 'WASM' };
-        }
+        // 2) Fallback to rock-solid SIMD WASM (skip legacy WebGL which crashes on YOLO8/11/12 ops at runtime)
+        const sess = await window.ort.InferenceSession.create(cloneSrc(), {
+          executionProviders: ['wasm'],
+          graphOptimizationLevel: 'all'
+        });
+        await probeOnnxSession(sess, false);
+        return { session: sess, backend: 'WASM' };
       }
 
       function autoDetectOnnxInputSize(session) {
@@ -1637,7 +1620,7 @@
 
         const imgData = scratchCtx.getImageData(0, 0, size, size).data;
         const area = size * size;
-        if (!state.onnxInputBuf || state.onnxInputBuf.length !== 3 * area) {
+        if (!state.onnxInputBuf || state.onnxInputBuf.length !== 3 * area || state.onnxInputBuf.buffer.byteLength === 0) {
           state.onnxInputBuf = new Float32Array(3 * area);
         }
         const floatData = state.onnxInputBuf;
@@ -1784,7 +1767,7 @@
 
           const imgData = stage1Ctx.getImageData(0, 0, S, S).data;
           const area = S * S;
-          if (!state.stage1InputBuf || state.stage1InputBuf.length !== 3 * area) {
+          if (!state.stage1InputBuf || state.stage1InputBuf.length !== 3 * area || state.stage1InputBuf.buffer.byteLength === 0) {
             state.stage1InputBuf = new Float32Array(3 * area);
           }
           const buf = state.stage1InputBuf;
@@ -1891,7 +1874,13 @@
           state.lastStage1Engine = (state.stage1Kind === 'yolo11m' ? 'YOLO11m' : 'YOLOv8n');
           state.lastStage1Boxes = cleanRiders.slice(0, state.videoSyncPro ? 20 : 6);
           return cleanRiders.slice(0, state.videoSyncPro ? 20 : 6);
-        } catch (_) {
+        } catch (err) {
+          const msg = (err && err.message) ? err.message : String(err);
+          console.error('[Stage1] detectStage1WithYolo runtime error:', msg);
+          if (!state.stage1RunErrShown) {
+            state.stage1RunErrShown = true;
+            showToast('Stage 1 รันไม่ผ่าน (' + msg.slice(0, 70) + ')', 'warn');
+          }
           return null;
         }
       }
@@ -1996,7 +1985,7 @@
 
           const imgData = tileCtx.getImageData(0, 0, size, size).data;
           const area = size * size;
-          if (!state.onnxInputBuf || state.onnxInputBuf.length !== 3 * area) {
+          if (!state.onnxInputBuf || state.onnxInputBuf.length !== 3 * area || state.onnxInputBuf.buffer.byteLength === 0) {
             state.onnxInputBuf = new Float32Array(3 * area);
           }
           const floatData = state.onnxInputBuf;
