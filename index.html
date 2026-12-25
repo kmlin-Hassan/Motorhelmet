@@ -777,6 +777,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 border-t t-border px-4 py-2 text-xs t-muted">
               <span id="lastFrameInfo">ยังไม่ได้เริ่มตรวจจับ</span>
               <div class="flex items-center gap-2">
+                <button id="btnSyncBuffer" type="button" class="btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium text-sky-400" title="หน่วงภาพแสดงผล ~0.3 วิ เพื่อให้กรอบล็อกติดรถเป๊ะ 100% ที่ความเร็ว 1.0x">🎬 ล็อกกรอบ (Sync)</button>
                 <button id="btnStage1Profile" type="button" class="btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium" title="สลับความเร็ว Stage 1 ระหว่าง เรียลไทม์ไว (YOLOv8n FP32) กับ ละเอียดสูง (YOLO11m)">⚡ ไว (v8n)</button>
                 <span id="engineBadgeText" class="font-mono text-[11px]">ONNX</span>
               </div>
@@ -1103,6 +1104,7 @@
         stage1Kind: '',
         stage1InputSize: 640,
         stage1Profile: (localStorage.getItem('motohelmet_s1_profile') || 'fast'),
+        syncBufferEnabled: (localStorage.getItem('motohelmet_sync_buf') !== '0'),
         lastStage1Count: 0,
         lastStage1Engine: '',
         lastStage1Boxes: [],
@@ -1227,6 +1229,7 @@
         lastFrameInfo: document.getElementById('lastFrameInfo'),
         engineBadgeText: document.getElementById('engineBadgeText'),
         btnStage1Profile: document.getElementById('btnStage1Profile'),
+        btnSyncBuffer: document.getElementById('btnSyncBuffer'),
         recentThumbsGrid: document.getElementById('recentThumbsGrid'),
         btnViewAllGallery: document.getElementById('btnViewAllGallery'),
         fullGalleryGrid: document.getElementById('fullGalleryGrid'),
@@ -2344,6 +2347,156 @@
       }
       const stickyTracker = createStickyTracker();
 
+      // ---------- Synced Delay Buffer (~0.25-0.45s Ring Buffer for Zero-Lag 1.0x Box Lock) ----------
+      const syncBuffer = (() => {
+        const POOL_SIZE = 28;
+        const pool = [];
+        let writeIdx = 0;
+        let lastPushAt = 0;
+        let detHistory = [];
+        let emaInferMs = 220;
+
+        function ensureSlot(idx, w, h) {
+          if (!pool[idx]) {
+            const c = document.createElement('canvas');
+            pool[idx] = { canvas: c, ctx: c.getContext('2d', { alpha: false }), ts: 0, valid: false };
+          }
+          const slot = pool[idx];
+          if (slot.canvas.width !== w || slot.canvas.height !== h) {
+            slot.canvas.width = w;
+            slot.canvas.height = h;
+          }
+          return slot;
+        }
+
+        function reset() {
+          for (let i = 0; i < pool.length; i++) {
+            if (pool[i]) { pool[i].valid = false; pool[i].ts = 0; }
+          }
+          writeIdx = 0;
+          lastPushAt = 0;
+          detHistory = [];
+        }
+
+        function pushFrame(videoEl, vw, vh) {
+          const now = performance.now();
+          if (now - lastPushAt < 28) return; // ~35 FPS capture -> 28 slots cover ~800ms
+          lastPushAt = now;
+          const sc = Math.min(1, 960 / Math.max(1, vw));
+          const bw = Math.max(1, Math.round(vw * sc));
+          const bh = Math.max(1, Math.round(vh * sc));
+          const slot = ensureSlot(writeIdx, bw, bh);
+          slot.ctx.drawImage(videoEl, 0, 0, bw, bh);
+          slot.ts = now;
+          slot.valid = true;
+          writeIdx = (writeIdx + 1) % POOL_SIZE;
+        }
+
+        function pushDetections(captureTs, inferMs, trackedDets, s1Boxes) {
+          if (Number.isFinite(inferMs) && inferMs > 10 && inferMs < 4000) {
+            emaInferMs = emaInferMs * 0.72 + inferMs * 0.28;
+          }
+          const clonedDets = (trackedDets || []).filter((d) => !d.missed).map((d) => ({
+            id: d.id, x: d.x, y: d.y, w: d.w, h: d.h,
+            score: d.score, kind: d.kind, label: d.label,
+            riderBox: d.riderBox ? { x: d.riderBox.x, y: d.riderBox.y, w: d.riderBox.w, h: d.riderBox.h } : null,
+            missed: 0, trail: d.trail ? d.trail.slice(-6) : null
+          }));
+          const clonedS1 = (s1Boxes || []).map((rb) => ({ x: rb.x, y: rb.y, w: rb.w, h: rb.h }));
+          detHistory.push({ ts: captureTs, dets: clonedDets, s1Boxes: clonedS1 });
+          if (detHistory.length > 14) detHistory.shift();
+        }
+
+        function getDelayMs() {
+          return Math.min(620, Math.max(200, Math.round(emaInferMs * 1.35)));
+        }
+
+        function interpolateDets(targetTs) {
+          if (detHistory.length === 0) return { dets: [], s1Boxes: [] };
+          let prev = null, next = null;
+          for (let i = 0; i < detHistory.length; i++) {
+            const entry = detHistory[i];
+            if (entry.ts <= targetTs) prev = entry;
+            else { next = entry; break; }
+          }
+          if (prev && next && (next.ts - prev.ts) <= 750) {
+            const u = Math.max(0, Math.min(1, (targetTs - prev.ts) / Math.max(1, next.ts - prev.ts)));
+            const nextById = new Map();
+            next.dets.forEach((d) => { if (d.id) nextById.set(d.id, d); });
+            const out = [];
+            const usedNext = new Set();
+            prev.dets.forEach((a) => {
+              const b = a.id ? nextById.get(a.id) : null;
+              if (b) {
+                usedNext.add(b.id);
+                const rb = (a.riderBox && b.riderBox) ? {
+                  x: a.riderBox.x + (b.riderBox.x - a.riderBox.x) * u,
+                  y: a.riderBox.y + (b.riderBox.y - a.riderBox.y) * u,
+                  w: a.riderBox.w + (b.riderBox.w - a.riderBox.w) * u,
+                  h: a.riderBox.h + (b.riderBox.h - a.riderBox.h) * u
+                } : (u < 0.5 ? a.riderBox : b.riderBox);
+                out.push({
+                  id: a.id,
+                  x: a.x + (b.x - a.x) * u,
+                  y: a.y + (b.y - a.y) * u,
+                  w: a.w + (b.w - a.w) * u,
+                  h: a.h + (b.h - a.h) * u,
+                  score: a.score + (b.score - a.score) * u,
+                  kind: u < 0.5 ? a.kind : b.kind,
+                  label: u < 0.5 ? a.label : b.label,
+                  riderBox: rb,
+                  missed: 0,
+                  trail: u < 0.5 ? a.trail : b.trail
+                });
+              } else if (u < 0.65) {
+                out.push(a);
+              }
+            });
+            if (u >= 0.35) {
+              next.dets.forEach((b) => { if (!b.id || !usedNext.has(b.id)) out.push(b); });
+            }
+            const s1 = (u < 0.5 ? prev.s1Boxes : next.s1Boxes);
+            return { dets: out, s1Boxes: s1 };
+          }
+          const single = prev || next;
+          if (single && Math.abs(targetTs - single.ts) <= 750) {
+            return { dets: single.dets, s1Boxes: single.s1Boxes };
+          }
+          return { dets: [], s1Boxes: [] };
+        }
+
+        function render(targetCtx, videoEl, vw, vh) {
+          pushFrame(videoEl, vw, vh);
+          const delayMs = getDelayMs();
+          const targetTs = performance.now() - delayMs;
+          let bestSlot = null, bestDiff = Infinity;
+          for (let i = 0; i < pool.length; i++) {
+            const s = pool[i];
+            if (!s || !s.valid) continue;
+            const diff = Math.abs(s.ts - targetTs);
+            if (diff < bestDiff) { bestDiff = diff; bestSlot = s; }
+          }
+          if (bestSlot) {
+            targetCtx.drawImage(bestSlot.canvas, 0, 0, vw, vh);
+            const interp = interpolateDets(bestSlot.ts);
+            if (interp.s1Boxes.length > 0 || interp.dets.length > 0) {
+              const prevS1 = state.lastStage1Boxes;
+              const prevS1At = state.lastStage1At;
+              state.lastStage1Boxes = interp.s1Boxes;
+              state.lastStage1At = performance.now();
+              drawBoxesOnCtx(targetCtx, vw, vh, interp.dets, 1, false);
+              state.lastStage1Boxes = prevS1;
+              state.lastStage1At = prevS1At;
+            }
+            return true;
+          }
+          targetCtx.drawImage(videoEl, 0, 0, vw, vh);
+          return false;
+        }
+
+        return { reset, pushDetections, render, getDelayMs };
+      })();
+
       // ---------- Drawing & Capture (Viral Sticky Corner-Bracket + Motion Trail UI) ----------
       function drawBoxesOnCtx(targetCtx, srcW, srcH, detections, scale, useLiveGlide, trackerObj) {
         let helmetCount = 0, noHelmetCount = 0;
@@ -2433,10 +2586,13 @@
         return { helmetCount, noHelmetCount };
       }
 
-      function drawAndProcess(frozenSource, srcW, srcH, detections, ms, forceSave) {
+      function drawAndProcess(frozenSource, srcW, srcH, detections, ms, forceSave, captureTs) {
         const isLiveStream = (state.source === 'webcam' || state.source === 'video' || state.source === 'screen' || state.source === 'hls');
         state.latestDetections = isLiveStream ? stickyTracker.update(detections || [], srcW, srcH) : (detections || []);
         const freshDets = isLiveStream ? state.latestDetections.filter((d) => !d.missed) : state.latestDetections;
+        if (isLiveStream && state.syncBufferEnabled && captureTs) {
+          syncBuffer.pushDetections(captureTs, ms, state.latestDetections, state.lastStage1Boxes || []);
+        }
         el.hudOverlay.classList.remove('hidden');
         el.hudOverlay.classList.add('flex');
         el.camResBadge.textContent = srcW + ' × ' + srcH;
@@ -2846,7 +3002,7 @@
           }
           state._rawStage1Boxes = null;
         }
-        drawAndProcess(freezeCanvas, srcW, srcH, dets, performance.now() - t0, forceSave);
+        drawAndProcess(freezeCanvas, srcW, srcH, dets, performance.now() - t0, forceSave, t0);
       }
 
       function setOsdState(label, mode) {
@@ -2868,7 +3024,7 @@
         el.hlsVideo.removeAttribute('src');
         el.hlsVideo.load();
         if (showEmpty) {
-          state.latestDetections = []; stickyTracker.reset();
+          state.latestDetections = []; stickyTracker.reset(); syncBuffer.reset();
           state.lastFreezeReady = false;
           el.btnStopCam.classList.add('hidden');
           el.btnStartCam.classList.remove('hidden');
@@ -2908,7 +3064,7 @@
           showToast('เชื่อมต่อสตรีม .m3u8 สำเร็จ', 'success');
 
           let renderFrames = 0, fpsAt = performance.now(), aiBusy = false;
-          state.latestDetections = []; stickyTracker.reset();
+          state.latestDetections = []; stickyTracker.reset(); syncBuffer.reset();
           const loop = () => {
             if (!state.isHlsRunning) return;
             if (!state.videoSyncPro && v.readyState >= 2) {
@@ -3133,7 +3289,7 @@
           if (track) track.addEventListener('ended', () => { stopWebcam(); setOsdState('CAM-01 · STANDBY', 'idle'); });
 
           let renderFrames = 0, fpsAt = performance.now(), aiBusy = false;
-          state.latestDetections = []; stickyTracker.reset();
+          state.latestDetections = []; stickyTracker.reset(); syncBuffer.reset();
           const loop = () => {
             if (!state.isWebcamRunning) return;
             if (el.webcamVideo.readyState >= 2) {
@@ -3197,7 +3353,7 @@
           setOsdState('CAM-01 · WEBCAM LIVE', 'live');
 
           let renderFrames = 0, fpsAt = performance.now(), aiBusy = false;
-          state.latestDetections = []; stickyTracker.reset();
+          state.latestDetections = []; stickyTracker.reset(); syncBuffer.reset();
           const loop = () => {
             if (!state.isWebcamRunning) return;
             if (el.webcamVideo.readyState >= 2) {
@@ -3207,9 +3363,13 @@
                   el.outputCanvas.width = vw;
                   el.outputCanvas.height = vh;
                 }
-                ctx.drawImage(el.webcamVideo, 0, 0, vw, vh);
-                if (stickyTracker.tracks.length > 0 || state.latestDetections.length > 0 || (state.lastStage1Boxes && state.lastStage1Boxes.length > 0)) {
-                  drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1, true);
+                if (state.syncBufferEnabled) {
+                  syncBuffer.render(ctx, el.webcamVideo, vw, vh);
+                } else {
+                  ctx.drawImage(el.webcamVideo, 0, 0, vw, vh);
+                  if (stickyTracker.tracks.length > 0 || state.latestDetections.length > 0 || (state.lastStage1Boxes && state.lastStage1Boxes.length > 0)) {
+                    drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1, true);
+                  }
                 }
                 renderFrames++;
                 const now = performance.now();
@@ -3250,7 +3410,7 @@
         el.liveBadge.classList.add('hidden');
         el.liveBadge.classList.remove('inline-flex');
         el.sidebarLiveDot.classList.add('hidden');
-        state.latestDetections = []; stickyTracker.reset();
+        state.latestDetections = []; stickyTracker.reset(); syncBuffer.reset();
         state.lastFreezeReady = false;
         el.fpsSideLabel.textContent = 'FPS: —';
         setOsdState('CAM-01 · STANDBY', 'idle');
@@ -3344,7 +3504,7 @@
           const nextT = v.currentTime + stepSec;
           if (nextT >= v.duration) {
             if (state.videoLoop) {
-              stickyTracker.reset();
+              stickyTracker.reset(); syncBuffer.reset();
               v.currentTime = 0;
               await waitSeek();
               continue;
@@ -3370,7 +3530,7 @@
         if (state.videoUrl) { URL.revokeObjectURL(state.videoUrl); state.videoUrl = null; }
         el.videoControlsBar.classList.add('hidden');
         el.videoControlsBar.classList.remove('flex');
-        state.latestDetections = []; stickyTracker.reset();
+        state.latestDetections = []; stickyTracker.reset(); syncBuffer.reset();
         state.lastFreezeReady = false;
         if (showEmpty) {
           el.outputCanvas.classList.add('hidden');
@@ -3420,9 +3580,13 @@
                 el.outputCanvas.width = vw;
                 el.outputCanvas.height = vh;
               }
-              ctx.drawImage(v, 0, 0, vw, vh);
-              if (stickyTracker.tracks.length > 0 || state.latestDetections.length > 0 || (state.lastStage1Boxes && state.lastStage1Boxes.length > 0)) {
-                drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1, true);
+              if (state.syncBufferEnabled && !state.videoSyncPro && !v.paused && !v.ended) {
+                syncBuffer.render(ctx, v, vw, vh);
+              } else {
+                ctx.drawImage(v, 0, 0, vw, vh);
+                if (stickyTracker.tracks.length > 0 || state.latestDetections.length > 0 || (state.lastStage1Boxes && state.lastStage1Boxes.length > 0)) {
+                  drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1, true);
+                }
               }
               if (isFinite(v.duration) && v.duration > 0) {
                 el.videoSeekBar.max = String(v.duration);
@@ -3799,6 +3963,24 @@
         el.btnStage1Profile.className = isPro
           ? 'btn-primary rounded-md px-2 py-0.5 text-[11px] font-medium'
           : 'btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium text-emerald-400';
+      }
+      function updateSyncBufferBtn() {
+        if (!el.btnSyncBuffer) return;
+        const on = state.syncBufferEnabled;
+        el.btnSyncBuffer.textContent = on ? '🎬 ล็อกกรอบ (Sync)' : '⚡ สดไม่หน่วง';
+        el.btnSyncBuffer.className = on
+          ? 'btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium text-sky-400'
+          : 'btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium t-sec';
+      }
+      if (el.btnSyncBuffer) {
+        updateSyncBufferBtn();
+        el.btnSyncBuffer.addEventListener('click', () => {
+          state.syncBufferEnabled = !state.syncBufferEnabled;
+          try { localStorage.setItem('motohelmet_sync_buf', state.syncBufferEnabled ? '1' : '0'); } catch (_) {}
+          syncBuffer.reset();
+          updateSyncBufferBtn();
+          showToast(state.syncBufferEnabled ? 'เปิดโหมดล็อกกรอบ Sync (หน่วงภาพ ~0.3 วิ ให้กรอบติดรถเป๊ะ)' : 'ปิดโหมดหน่วงภาพ (แสดงภาพสดทันที)', 'info');
+        });
       }
       if (el.btnStage1Profile) {
         updateStage1ProfileBtn();
