@@ -752,6 +752,7 @@
               <input id="videoSeekBar" type="range" min="0" max="100" step="0.1" value="0" aria-label="เลื่อนเวลาคลิป" class="min-w-[120px] flex-1">
               <span id="videoTimeLabel" class="tabular-nums font-mono text-[11px] t-sec">00:00 / 00:00</span>
               <select id="videoSpeedSelect" aria-label="ความเร็วคลิป" class="btn-secondary rounded-lg px-2 py-1 text-[11px] font-mono t-text focus:outline-none">
+                <option value="0.25">0.25x</option>
                 <option value="0.5">0.5x</option>
                 <option value="1" selected>1.0x</option>
                 <option value="1.5">1.5x</option>
@@ -760,6 +761,10 @@
               <button id="btnVideoLoop" type="button" class="btn-secondary inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px]" title="เล่นวนซ้ำ">
                 <i data-lucide="repeat" class="h-3.5 w-3.5"></i>
                 <span>วนซ้ำ</span>
+              </button>
+              <button id="btnVideoSyncPro" type="button" class="btn-secondary inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium" title="วิเคราะห์ทีละเฟรมแบบ Colab ครบทุกคัน (ไม่ข้ามเฟรม)">
+                <i data-lucide="scan-line" class="h-3.5 w-3.5"></i>
+                <span id="videoSyncProLabel">วิเคราะห์ละเอียด (Sync)</span>
               </button>
               <button id="btnCloseVideo" type="button" class="btn-secondary inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-rose-400" title="ปิดคลิป">
                 <i data-lucide="x" class="h-3.5 w-3.5"></i>
@@ -1113,6 +1118,8 @@
         videoRafId: null,
         videoUrl: null,
         videoLoop: false,
+        videoSyncPro: false,
+        videoSyncToken: 0,
         hlsInstance: null,
         isHlsRunning: false,
         hlsRafId: null,
@@ -1180,6 +1187,8 @@
         videoTimeLabel: document.getElementById('videoTimeLabel'),
         videoSpeedSelect: document.getElementById('videoSpeedSelect'),
         btnVideoLoop: document.getElementById('btnVideoLoop'),
+        btnVideoSyncPro: document.getElementById('btnVideoSyncPro'),
+        videoSyncProLabel: document.getElementById('videoSyncProLabel'),
         btnCloseVideo: document.getElementById('btnCloseVideo'),
         btnToggleHls: document.getElementById('btnToggleHls'),
         btnHlsCenter: document.getElementById('btnHlsCenter'),
@@ -1826,7 +1835,7 @@
           cleanRiders.sort((a, b) => (b.w * b.h) - (a.w * a.h));
           state.lastStage1Count = cleanRiders.length;
           state.lastStage1Engine = 'YOLOv8n';
-          return cleanRiders.slice(0, 6);
+          return cleanRiders.slice(0, state.videoSyncPro ? 20 : 6);
         } catch (_) {
           return null;
         }
@@ -1876,7 +1885,7 @@
           }
           state.lastStage1Count = riders.length;
           state.lastStage1Engine = 'COCO-SSD';
-          return riders.slice(0, 6);
+          return riders.slice(0, state.videoSyncPro ? 16 : 6);
         } catch (_) {
           return null;
         }
@@ -1889,9 +1898,10 @@
         const stage2Conf = Math.max(0.20, state.confThreshold - 0.05);
         const results = [];
 
-        // Strictly 1 ONNX pass per frame (up to 6 riders in adaptive 1x1 / 2x1 / 2x2 / 3x2 grid)
-        const maxPerBatch = 6;
-        for (let start = 0; start < Math.min(riders.length, maxPerBatch); start += maxPerBatch) {
+        // Real-time mode: 1 fast pass (up to 6 riders). Sync Pro mode: ALL riders in sharp 2x2 chunks of 4!
+        const maxPerBatch = state.videoSyncPro ? 4 : 6;
+        const limitRiders = state.videoSyncPro ? riders.length : Math.min(riders.length, maxPerBatch);
+        for (let start = 0; start < limitRiders; start += maxPerBatch) {
           const chunk = riders.slice(start, start + maxPerBatch);
           const n = chunk.length;
           let cols = 1, rows = 1;
@@ -2008,8 +2018,17 @@
         if (state.twoStagePro) {
           const riders = await detectStage1Riders(sourceEl, srcW, srcH);
           if (riders !== null) {
-            if (riders.length === 0) return [];
-            return await runOnnxTwoStageTiled(sourceEl, riders, srcW, srcH);
+            let twoStageDets = riders.length > 0 ? await runOnnxTwoStageTiled(sourceEl, riders, srcW, srcH) : [];
+            if (state.videoSyncPro) {
+              // Hybrid Sync Pro: add 1 full-frame V5 pass with strict head-shape filter to catch edge/close-up riders
+              const ffRaw = await runOnnxCropPass(sourceEl, 0, 0, srcW, srcH, srcW, srcH);
+              const ffStrict = (ffRaw || []).filter((d) => {
+                const ar = d.w / Math.max(1, d.h);
+                return d.score >= Math.max(0.32, state.confThreshold) && ar >= 0.55 && ar <= 1.50 && d.w <= srcW * 0.22 && d.h <= srcH * 0.30;
+              });
+              twoStageDets = filterBadHelmetShapes(applyNMS(twoStageDets.concat(ffStrict), state.iouThreshold), srcW, srcH);
+            }
+            return twoStageDets;
           }
         }
         let allRaw = [];
@@ -2737,7 +2756,7 @@
           state.latestDetections = []; stickyTracker.reset();
           const loop = () => {
             if (!state.isHlsRunning) return;
-            if (v.readyState >= 2) {
+            if (!state.videoSyncPro && v.readyState >= 2) {
               const vw = v.videoWidth, vh = v.videoHeight;
               if (vw > 0 && vh > 0) {
                 if (el.outputCanvas.width !== vw || el.outputCanvas.height !== vh) {
@@ -3101,7 +3120,93 @@
         refreshIcons();
       }
 
+      function setVideoSyncProUI(active) {
+        if (!el.btnVideoSyncPro) return;
+        el.btnVideoSyncPro.classList.toggle('border-emerald-500/70', active);
+        el.btnVideoSyncPro.classList.toggle('bg-emerald-500/15', active);
+        el.btnVideoSyncPro.classList.toggle('text-emerald-300', active);
+        if (el.videoSyncProLabel) {
+          el.videoSyncProLabel.textContent = active ? 'กำลังวิเคราะห์ละเอียด...' : 'วิเคราะห์ละเอียด (Sync)';
+        }
+      }
+
+      function stopVideoSyncPro() {
+        state.videoSyncPro = false;
+        state.videoSyncToken++;
+        setVideoSyncProUI(false);
+      }
+
+      async function startVideoSyncPro() {
+        if (!state.isVideoRunning || !el.uploadedVideo.src) return;
+        const v = el.uploadedVideo;
+        v.pause();
+        updateVideoPlayButton(false);
+        state.videoSyncPro = true;
+        const myToken = ++state.videoSyncToken;
+        setVideoSyncProUI(true);
+        setOsdState('CAM-01 · SYNC PRO (10 FPS)', 'live');
+        showToast('เริ่มวิเคราะห์คลิปทีละเฟรม (โหมด Sync Pro — ครบทุกคันไม่ข้ามเฟรม)', 'info');
+
+        // Make sure Stage 1 YOLOv8n is loaded if 2-Stage Pro is enabled
+        if (state.twoStagePro && !state.stage1Session && !state.stage1Failed) {
+          await ensureStage1YoloModel(true);
+        }
+
+        const stepSec = 0.10; // 10 FPS precision step (same cadence as Colab 2-Stage Pro)
+        if (v.ended || (isFinite(v.duration) && v.currentTime >= v.duration - 0.05)) {
+          v.currentTime = 0;
+        }
+
+        const waitSeek = () => new Promise((resolve) => {
+          let done = false;
+          const finish = () => { if (!done) { done = true; v.removeEventListener('seeked', finish); resolve(); } };
+          v.addEventListener('seeked', finish, { once: true });
+          setTimeout(finish, 450);
+        });
+
+        while (state.isVideoRunning && state.videoSyncPro && state.videoSyncToken === myToken) {
+          if (v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0) {
+            const vw = v.videoWidth, vh = v.videoHeight;
+            if (el.outputCanvas.width !== vw || el.outputCanvas.height !== vh) {
+              el.outputCanvas.width = vw;
+              el.outputCanvas.height = vh;
+            }
+            await runDetectionOnSource(v, vw, vh, false);
+            if (!state.isVideoRunning || !state.videoSyncPro || state.videoSyncToken !== myToken) break;
+            // Draw exact synced frame + fresh boxes (zero lag!)
+            ctx.drawImage(v, 0, 0, vw, vh);
+            if (state.latestDetections.length > 0) {
+              drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1, false);
+            }
+            if (isFinite(v.duration) && v.duration > 0) {
+              el.videoSeekBar.max = String(v.duration);
+              el.videoSeekBar.value = String(v.currentTime);
+              el.videoTimeLabel.textContent = formatVideoTime(v.currentTime) + ' / ' + formatVideoTime(v.duration);
+            }
+          }
+
+          if (!isFinite(v.duration) || v.duration <= 0) break;
+          const nextT = v.currentTime + stepSec;
+          if (nextT >= v.duration) {
+            if (state.videoLoop) {
+              stickyTracker.reset();
+              v.currentTime = 0;
+              await waitSeek();
+              continue;
+            } else {
+              stopVideoSyncPro();
+              setOsdState('CAM-01 · SYNC DONE', 'clip');
+              showToast('วิเคราะห์คลิปแบบละเอียดครบทั้งคลิปแล้ว', 'success');
+              break;
+            }
+          }
+          v.currentTime = nextT;
+          await waitSeek();
+        }
+      }
+
       function stopUploadedVideo(showEmpty) {
+        stopVideoSyncPro();
         state.isVideoRunning = false;
         if (state.videoRafId) { cancelAnimationFrame(state.videoRafId); state.videoRafId = null; }
         el.uploadedVideo.pause();
@@ -3311,8 +3416,22 @@
         e.target.value = '';
       });
 
+      if (el.btnVideoSyncPro) {
+        el.btnVideoSyncPro.addEventListener('click', () => {
+          if (!state.isVideoRunning) return;
+          if (state.videoSyncPro) {
+            stopVideoSyncPro();
+            setOsdState('CAM-01 · CCTV CLIP', 'clip');
+            showToast('หยุดโหมดวิเคราะห์ละเอียดแล้ว', 'info');
+          } else {
+            startVideoSyncPro();
+          }
+        });
+      }
+
       el.btnVideoPlayPause.addEventListener('click', () => {
         if (!state.isVideoRunning) return;
+        if (state.videoSyncPro) stopVideoSyncPro();
         if (el.uploadedVideo.paused || el.uploadedVideo.ended) {
           if (el.uploadedVideo.ended) el.uploadedVideo.currentTime = 0;
           el.uploadedVideo.play().then(() => updateVideoPlayButton(true)).catch(() => {});
