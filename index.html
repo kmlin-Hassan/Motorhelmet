@@ -1406,10 +1406,34 @@
           const outT = pout[sess.outputNames[0]];
           if (checkNaN && outT) {
             const pdata = (typeof outT.getData === 'function') ? await outT.getData() : outT.data;
+            const pdims = outT.dims || [];
             const checkLen = Math.min(pdata.length, 4096);
             for (let k = 0; k < checkLen; k++) {
               if (!Number.isFinite(pdata[k])) {
                 throw new Error('NaN/Inf output');
+              }
+            }
+            // Catch mobile WebGPU shader bug where logits=0 -> sigmoid(0)=0.50 across all anchors on a black image!
+            if (pdims.length === 3) {
+              const d1 = pdims[1], d2 = pdims[2];
+              const transposed = d1 < d2;
+              const colsN = transposed ? d1 : d2;
+              const rowsN = transposed ? d2 : d1;
+              if (colsN >= 5 && rowsN >= 100) {
+                let bogusHigh = 0;
+                const sampleStep = Math.max(1, Math.floor(rowsN / 400));
+                for (let i = 0; i < rowsN; i += sampleStep) {
+                  let bestS = 0;
+                  for (let c = 4; c < colsN; c++) {
+                    const v = transposed ? pdata[c * rowsN + i] : pdata[i * colsN + c];
+                    if (!Number.isFinite(v)) throw new Error('NaN/Inf class score');
+                    if (v > bestS) bestS = v;
+                  }
+                  if (bestS >= 0.45) bogusHigh++;
+                }
+                if (bogusHigh >= 8) {
+                  throw new Error('WebGPU corrupted 50% output (' + bogusHigh + ' bogus hits on black frame)');
+                }
               }
             }
           }
