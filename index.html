@@ -774,9 +774,12 @@
             </div>
 
             <!-- Monitor Telemetry Footer -->
-            <div class="flex items-center justify-between gap-2 border-t t-border px-4 py-2 text-xs t-muted">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t t-border px-4 py-2 text-xs t-muted">
               <span id="lastFrameInfo">ยังไม่ได้เริ่มตรวจจับ</span>
-              <span id="engineBadgeText" class="font-mono text-[11px]">ONNX</span>
+              <div class="flex items-center gap-2">
+                <button id="btnStage1Profile" type="button" class="btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium" title="สลับความเร็ว Stage 1 ระหว่าง เรียลไทม์ไว (YOLOv8n FP32) กับ ละเอียดสูง (YOLO11m)">⚡ ไว (v8n)</button>
+                <span id="engineBadgeText" class="font-mono text-[11px]">ONNX</span>
+              </div>
             </div>
           </div>
 
@@ -1098,6 +1101,7 @@
         stage1InputBuf: null,
         stage1Backend: '',
         stage1Kind: '',
+        stage1Profile: (localStorage.getItem('motohelmet_s1_profile') || 'fast'),
         lastStage1Count: 0,
         lastStage1Engine: '',
         lastStage1Boxes: [],
@@ -1221,6 +1225,7 @@
         violationBannerText: document.getElementById('violationBannerText'),
         lastFrameInfo: document.getElementById('lastFrameInfo'),
         engineBadgeText: document.getElementById('engineBadgeText'),
+        btnStage1Profile: document.getElementById('btnStage1Profile'),
         recentThumbsGrid: document.getElementById('recentThumbsGrid'),
         btnViewAllGallery: document.getElementById('btnViewAllGallery'),
         fullGalleryGrid: document.getElementById('fullGalleryGrid'),
@@ -1377,6 +1382,13 @@
       }
 
       // ---------- Model Loaders ----------
+      let ortRunQueue = Promise.resolve();
+      function runOrtExclusive(sess, feeds) {
+        const runTask = ortRunQueue.then(() => sess.run(feeds));
+        ortRunQueue = runTask.then(() => {}, () => {});
+        return runTask;
+      }
+
       async function probeOnnxSession(sess, checkNaN) {
         const inName = sess.inputNames[0];
         const meta = sess.inputMetadata;
@@ -1386,7 +1398,7 @@
         const probe = new window.ort.Tensor('float32', new Float32Array(3 * s * s), [1, 3, s, s]);
         let pout = null;
         try {
-          pout = await sess.run({ [inName]: probe });
+          pout = await runOrtExclusive(sess, { [inName]: probe });
           const outT = pout[sess.outputNames[0]];
           if (checkNaN && outT) {
             const pdata = (typeof outT.getData === 'function') ? await outT.getData() : outT.data;
@@ -1407,6 +1419,7 @@
         window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
         window.ort.env.wasm.simd = true;
         window.ort.env.wasm.proxy = false;
+        window.ort.env.wasm.numThreads = (typeof self !== 'undefined' && self.crossOriginIsolated) ? Math.min(4, (navigator.hardwareConcurrency || 4)) : 1;
 
         const cloneSrc = () => {
           if (modelSource instanceof ArrayBuffer) return new Uint8Array(modelSource.slice(0));
@@ -1632,7 +1645,7 @@
         }
 
         const tensor = new window.ort.Tensor('float32', floatData, [1, 3, size, size]);
-        const outputs = await state.onnxSession.run({ [state.onnxSession.inputNames[0]]: tensor });
+        const outputs = await runOrtExclusive(state.onnxSession, { [state.onnxSession.inputNames[0]]: tensor });
         const output = outputs[state.onnxSession.outputNames[0]];
         const dims = output.dims;
         const data = (typeof output.getData === 'function') ? await output.getData() : output.data;
@@ -1706,14 +1719,19 @@
         }
         state.stage1Loading = true;
         state.stage1Failed = false;
-        const candidates = [
+        const isPro = state.stage1Profile === 'pro';
+        const candidates = isPro ? [
           { url: STAGE1_HF_BUCKET_URL, kind: 'yolo11m', label: 'YOLO11m FP16', cacheMode: 'default' },
           { url: './yolov8n.onnx?v=' + Date.now(), kind: 'yolov8n', label: 'Stage1 (local)', cacheMode: 'no-store' },
-          { url: STAGE1_HF_FALLBACK_URL, kind: 'yolov8n', label: 'YOLOv8n FP32 (HF)', cacheMode: 'default' }
+          { url: STAGE1_HF_FALLBACK_URL, kind: 'yolov8n', label: 'YOLOv8n FP32', cacheMode: 'default' }
+        ] : [
+          { url: STAGE1_HF_FALLBACK_URL, kind: 'yolov8n', label: 'YOLOv8n FP32', cacheMode: 'default' },
+          { url: './yolov8n.onnx?v=' + Date.now(), kind: 'yolov8n', label: 'Stage1 (local)', cacheMode: 'no-store' },
+          { url: STAGE1_HF_BUCKET_URL, kind: 'yolo11m', label: 'YOLO11m FP16', cacheMode: 'default' }
         ];
         const errs = [];
         try {
-          showToast('กำลังโหลด Stage 1: YOLO11m FP16 (38.5 MB)...', 'info');
+          showToast(isPro ? 'กำลังโหลด Stage 1: YOLO11m FP16 (38.5 MB)...' : 'กำลังโหลด Stage 1 โหมดไว: YOLOv8n FP32 (12.2 MB)...', 'info');
           for (const cand of candidates) {
             try {
               const resp = await fetch(cand.url, { cache: cand.cacheMode, mode: 'cors', referrerPolicy: 'no-referrer' });
@@ -1779,7 +1797,7 @@
           }
 
           const tensor = new window.ort.Tensor('float32', buf, [1, 3, S, S]);
-          const outputs = await sess.run({ [sess.inputNames[0]]: tensor });
+          const outputs = await runOrtExclusive(sess, { [sess.inputNames[0]]: tensor });
           const output = outputs[sess.outputNames[0]];
           const dims = output.dims;
           const data = (typeof output.getData === 'function') ? await output.getData() : output.data;
@@ -1998,7 +2016,7 @@
           }
 
           const tensor = new window.ort.Tensor('float32', floatData, [1, 3, size, size]);
-          const outputs = await state.onnxSession.run({ [state.onnxSession.inputNames[0]]: tensor });
+          const outputs = await runOrtExclusive(state.onnxSession, { [state.onnxSession.inputNames[0]]: tensor });
           const output = outputs[state.onnxSession.outputNames[0]];
           const dims = output.dims;
           const data = (typeof output.getData === 'function') ? await output.getData() : output.data;
@@ -2270,9 +2288,10 @@
           return this.tracks
             .filter((tr) => (now - (tr.lastMatchedAt || tr.updatedAt)) <= 1200)
             .map((tr) => {
-              const dt = Math.min(0.32, Math.max(0, (now - tr.updatedAt) / 1000));
-              const gx = Math.max(0, Math.min(srcW - tr.w, tr.x + tr.vx * dt));
-              const gy = Math.max(0, Math.min(srcH - tr.h, tr.y + tr.vy * dt));
+              const rawDt = Math.min(0.55, Math.max(0, (now - tr.updatedAt) / 1000));
+              const effDt = (1 - Math.exp(-3.2 * rawDt)) / 3.2;
+              const gx = Math.max(0, Math.min(srcW - tr.w, tr.x + tr.vx * effDt));
+              const gy = Math.max(0, Math.min(srcH - tr.h, tr.y + tr.vy * effDt));
               return {
                 id: tr.id, x: gx, y: gy, w: tr.w, h: tr.h,
                 score: tr.score, kind: tr.kind, label: tr.label, riderBox: tr.riderBox || null,
@@ -3701,6 +3720,32 @@
           if (state.twoStagePro) ensureStage1YoloModel(true);
           updateEngineBadgeLabel();
           showToast(state.twoStagePro ? 'เปิดโหมด 2-Stage Pro (ครอปโซนหัว 60% บน) แล้ว' : 'สลับกลับเป็นโหมด 1-Stage ปกติแล้ว', 'info');
+        });
+      }
+      function updateStage1ProfileBtn() {
+        if (!el.btnStage1Profile) return;
+        const isPro = state.stage1Profile === 'pro';
+        el.btnStage1Profile.textContent = isPro ? '🎯 ละเอียด (11m)' : '⚡ ไว (v8n)';
+        el.btnStage1Profile.className = isPro
+          ? 'btn-primary rounded-md px-2 py-0.5 text-[11px] font-medium'
+          : 'btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium text-emerald-400';
+      }
+      if (el.btnStage1Profile) {
+        updateStage1ProfileBtn();
+        el.btnStage1Profile.addEventListener('click', async () => {
+          if (state.stage1Loading) return;
+          state.stage1Profile = (state.stage1Profile === 'pro') ? 'fast' : 'pro';
+          try { localStorage.setItem('motohelmet_s1_profile', state.stage1Profile); } catch (_) {}
+          updateStage1ProfileBtn();
+          const oldSess = state.stage1Session;
+          state.stage1Session = null;
+          state.stage1Failed = false;
+          state.stage1Kind = '';
+          if (oldSess) {
+            try { await ortRunQueue; await oldSess.release(); } catch (_) {}
+          }
+          if (state.twoStagePro) await ensureStage1YoloModel(true);
+          updateEngineBadgeLabel();
         });
       }
       if (el.toggleSahiHighAngle) {
