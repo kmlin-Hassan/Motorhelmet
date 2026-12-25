@@ -1900,9 +1900,9 @@
           cleanRiders.sort((a, b) => (b.w * b.h) - (a.w * a.h));
           state.lastStage1Count = cleanRiders.length;
           state.lastStage1Engine = (state.stage1Kind === 'yolo11m' ? 'YOLO11m' : 'YOLOv8n');
-          state.lastStage1Boxes = cleanRiders.slice(0, state.videoSyncPro ? 20 : 8);
+          state.lastStage1Boxes = cleanRiders.slice(0, state.videoSyncPro ? 20 : 6);
           state.lastStage1At = performance.now();
-          return cleanRiders.slice(0, state.videoSyncPro ? 20 : 8);
+          return cleanRiders.slice(0, state.videoSyncPro ? 20 : 6);
         } catch (err) {
           const msg = (err && err.message) ? err.message : String(err);
           console.error('[Stage1] detectStage1WithYolo runtime error:', msg);
@@ -1974,7 +1974,7 @@
         let s2HasNaN = false;
 
         // Real-time mode: 1 fast pass (up to 8 riders). Sync Pro mode: ALL riders in sharp 2x2 chunks of 4!
-        const maxPerBatch = state.videoSyncPro ? 4 : 8;
+        const maxPerBatch = state.videoSyncPro ? 4 : 6;
         const limitRiders = state.videoSyncPro ? riders.length : Math.min(riders.length, maxPerBatch);
         for (let start = 0; start < limitRiders; start += maxPerBatch) {
           const chunk = riders.slice(start, start + maxPerBatch);
@@ -2323,18 +2323,22 @@
         const fontSize = Math.max(12, Math.round(drawW / 58));
         const lw = Math.max(2, Math.round(drawW / 270));
         const activeTracker = trackerObj || stickyTracker;
-        const s1Fresh = !useLiveGlide || (state.videoSyncPro && (performance.now() - (state.lastStage1At || 0)) <= 1200);
+        const list = (useLiveGlide && activeTracker.tracks.length) ? activeTracker.getLive(srcW, srcH) : (detections || []);
+        const s1Fresh = !useLiveGlide || ((performance.now() - (state.lastStage1At || 0)) <= 1200);
         if (state.twoStagePro && state.lastStage1Boxes && state.lastStage1Boxes.length && !trackerObj && s1Fresh) {
           targetCtx.save();
           targetCtx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
           targetCtx.lineWidth = Math.max(1.5, lw * 0.7);
           targetCtx.setLineDash([6, 4]);
           state.lastStage1Boxes.forEach((rb) => {
-            targetCtx.strokeRect(rb.x * sc, rb.y * sc, rb.w * sc, rb.h * sc);
+            const hasHelmet = list.some((d) => {
+              const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+              return cx >= rb.x - rb.w * 0.15 && cx <= rb.x + rb.w * 1.15 && cy >= rb.y - rb.h * 0.15 && cy <= rb.y + rb.h * 0.90;
+            });
+            if (!hasHelmet) targetCtx.strokeRect(rb.x * sc, rb.y * sc, rb.w * sc, rb.h * sc);
           });
           targetCtx.restore();
         }
-        const list = (useLiveGlide && activeTracker.tracks.length) ? activeTracker.getLive(srcW, srcH) : (detections || []);
 
         list.forEach((d) => {
           if ((state.engine === 'onnx' || state.engine === 'server') && d.kind !== 'helmet' && d.kind !== 'no_helmet') return;
@@ -3149,7 +3153,7 @@
                   el.outputCanvas.height = vh;
                 }
                 ctx.drawImage(el.webcamVideo, 0, 0, vw, vh);
-                if (stickyTracker.tracks.length > 0 || state.latestDetections.length > 0) {
+                if (stickyTracker.tracks.length > 0 || state.latestDetections.length > 0 || (state.lastStage1Boxes && state.lastStage1Boxes.length > 0)) {
                   drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1, true);
                 }
                 renderFrames++;
@@ -3362,7 +3366,7 @@
                 el.outputCanvas.height = vh;
               }
               ctx.drawImage(v, 0, 0, vw, vh);
-              if (stickyTracker.tracks.length > 0 || state.latestDetections.length > 0) {
+              if (stickyTracker.tracks.length > 0 || state.latestDetections.length > 0 || (state.lastStage1Boxes && state.lastStage1Boxes.length > 0)) {
                 drawBoxesOnCtx(ctx, vw, vh, state.latestDetections, 1, true);
               }
               if (isFinite(v.duration) && v.duration > 0) {
