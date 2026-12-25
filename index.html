@@ -1887,9 +1887,9 @@
               }
             }
             if (requirePerson && !hasPerson) return;
-            if (!hasPerson) uy1 = Math.max(0, my - 1.15 * mh);
-            else uy1 = Math.min(uy1, Math.max(0, my - 0.85 * mh));
-            uy1 = Math.max(0, uy1 - 0.16 * (uy2 - uy1));
+            if (!hasPerson) uy1 = Math.max(0, my - 0.85 * mh);
+            else uy1 = Math.min(uy1, Math.max(0, my - 0.65 * mh));
+            uy1 = Math.max(0, uy1 - 0.10 * (uy2 - uy1));
             const rx = Math.max(0, ux1);
             const ry = Math.max(0, uy1);
             riders.push({
@@ -1910,12 +1910,8 @@
           state.lastStage1Count = cleanRiders.length;
           state.lastStage1Engine = (state.stage1Kind === 'yolo11m' ? 'YOLO11m' : (state.stage1Kind === 'yolo11n' ? ('11n-' + state.stage1InputSize) : 'YOLOv8n'));
           const nextS1 = cleanRiders.slice(0, state.videoSyncPro ? 20 : 6);
-          const nowS1 = performance.now();
-          if (nextS1.length > 0 || (nowS1 - (state.lastStage1At || 0)) > 450) {
-            state.lastStage1Boxes = nextS1;
-            if (nextS1.length > 0) state.lastStage1At = nowS1;
-          }
-          return cleanRiders.slice(0, state.videoSyncPro ? 20 : 6);
+          state._rawStage1Boxes = nextS1;
+          return nextS1;
         } catch (err) {
           const msg = (err && err.message) ? err.message : String(err);
           console.error('[Stage1] detectStage1WithYolo runtime error:', msg);
@@ -1959,9 +1955,9 @@
               }
             }
             if (m.class === 'bicycle' && !hasPerson) continue;
-            if (!hasPerson) uy1 = Math.max(0, my - 1.15 * mh);
-            else uy1 = Math.min(uy1, Math.max(0, my - 0.85 * mh));
-            uy1 = Math.max(0, uy1 - 0.16 * (uy2 - uy1));
+            if (!hasPerson) uy1 = Math.max(0, my - 0.85 * mh);
+            else uy1 = Math.min(uy1, Math.max(0, my - 0.65 * mh));
+            uy1 = Math.max(0, uy1 - 0.10 * (uy2 - uy1));
             riders.push({
               x: Math.max(0, ux1),
               y: Math.max(0, uy1),
@@ -1982,7 +1978,7 @@
         const size = state.onnxInputSize;
         const classNames = el.onnxClassesInput.value.split(',').map((s) => s.trim()).filter(Boolean);
         // Inside verified rider crops, allow slightly softer threshold so small/fast heads aren't dropped
-        const stage2Conf = Math.max(0.18, state.confThreshold - 0.14);
+        const stage2Conf = Math.max(0.26, state.confThreshold - 0.06);
         const results = [];
         let s2Max = 0;
         let s2HasNaN = false;
@@ -2013,9 +2009,9 @@
           chunk.forEach((rb, idx) => {
             // Crop TOP 65% of rider+motorcycle box (head + shoulders -> eliminates license plates!)
             const cx1 = Math.max(0, Math.floor(rb.x - 0.12 * rb.w));
-            const cy1 = Math.max(0, Math.floor(rb.y - 0.18 * rb.h));
+            const cy1 = Math.max(0, Math.floor(rb.y - 0.08 * rb.h));
             const cx2 = Math.min(fullW, Math.ceil(rb.x + rb.w * 1.12));
-            const cy2 = Math.min(fullH, Math.ceil(rb.y + rb.h * 0.85));
+            const cy2 = Math.min(fullH, Math.ceil(rb.y + rb.h * 0.78));
             const cw = cx2 - cx1, ch = cy2 - cy1;
             if (cw < 14 || ch < 14) { meta.push(null); return; }
             const r = Math.min(cellW / cw, cellH / ch);
@@ -2831,18 +2827,24 @@
         if ((state.engine === 'onnx' || state.engine === 'server') && !state.twoStagePro) {
           dets = await filterRidersOnMotorcycle(freezeCanvas, dets);
         }
-        if (fScale < 1) {
-          const invF = 1 / fScale;
+        const invF = (fScale < 1) ? (1 / fScale) : 1;
+        if (invF !== 1) {
           dets = (dets || []).map((d) => ({
             ...d,
             x: d.x * invF, y: d.y * invF, w: d.w * invF, h: d.h * invF,
             riderBox: d.riderBox ? { x: d.riderBox.x * invF, y: d.riderBox.y * invF, w: d.riderBox.w * invF, h: d.riderBox.h * invF } : null
           }));
-          if (state.lastStage1Boxes && state.lastStage1Boxes.length) {
-            state.lastStage1Boxes = state.lastStage1Boxes.map((rb) => ({
-              ...rb, x: rb.x * invF, y: rb.y * invF, w: rb.w * invF, h: rb.h * invF
-            }));
+        }
+        if (state._rawStage1Boxes) {
+          const scaledS1 = (invF !== 1)
+            ? state._rawStage1Boxes.map((rb) => ({ ...rb, x: rb.x * invF, y: rb.y * invF, w: rb.w * invF, h: rb.h * invF }))
+            : state._rawStage1Boxes;
+          const nowS1 = performance.now();
+          if (scaledS1.length > 0 || (nowS1 - (state.lastStage1At || 0)) > 400) {
+            state.lastStage1Boxes = scaledS1;
+            if (scaledS1.length > 0) state.lastStage1At = nowS1;
           }
+          state._rawStage1Boxes = null;
         }
         drawAndProcess(freezeCanvas, srcW, srcH, dets, performance.now() - t0, forceSave);
       }
