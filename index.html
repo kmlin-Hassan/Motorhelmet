@@ -1900,8 +1900,12 @@
           cleanRiders.sort((a, b) => (b.w * b.h) - (a.w * a.h));
           state.lastStage1Count = cleanRiders.length;
           state.lastStage1Engine = (state.stage1Kind === 'yolo11m' ? 'YOLO11m' : 'YOLOv8n');
-          state.lastStage1Boxes = cleanRiders.slice(0, state.videoSyncPro ? 20 : 6);
-          state.lastStage1At = performance.now();
+          const nextS1 = cleanRiders.slice(0, state.videoSyncPro ? 20 : 6);
+          const nowS1 = performance.now();
+          if (nextS1.length > 0 || (nowS1 - (state.lastStage1At || 0)) > 450) {
+            state.lastStage1Boxes = nextS1;
+            if (nextS1.length > 0) state.lastStage1At = nowS1;
+          }
           return cleanRiders.slice(0, state.videoSyncPro ? 20 : 6);
         } catch (err) {
           const msg = (err && err.message) ? err.message : String(err);
@@ -2235,7 +2239,7 @@
             matchedD.add(di);
             const tr = this.tracks[ti];
             const d = dets[di];
-            const alpha = 0.65;
+            const alpha = 0.48;
             const prevX = tr.x, prevY = tr.y;
             tr.x = tr.px * (1 - alpha) + d.x * alpha;
             tr.y = tr.py * (1 - alpha) + d.y * alpha;
@@ -2243,20 +2247,31 @@
             tr.h = tr.h * (1 - alpha) + d.h * alpha;
             const instVx = (tr.x - prevX) / dt;
             const instVy = (tr.y - prevY) / dt;
-            tr.vx = tr.vx * 0.45 + instVx * 0.55;
-            tr.vy = tr.vy * 0.45 + instVy * 0.55;
-            tr.score = tr.score * 0.4 + d.score * 0.6;
+            tr.vx = tr.vx * 0.55 + instVx * 0.45;
+            tr.vy = tr.vy * 0.55 + instVy * 0.45;
+            tr.score = tr.score * 0.5 + d.score * 0.5;
             tr.missed = 0;
             tr.hits++;
             tr.updatedAt = now;
             tr.lastMatchedAt = now;
             tr.votes.push(d.kind);
-            if (tr.votes.length > 5) tr.votes.shift();
+            if (tr.votes.length > 7) tr.votes.shift();
             let hVotes = 0, nVotes = 0;
             tr.votes.forEach((v) => { if (v === 'helmet') hVotes++; else if (v === 'no_helmet') nVotes++; });
             tr.kind = nVotes > hVotes ? 'no_helmet' : (hVotes > 0 ? 'helmet' : d.kind);
             tr.label = d.label;
-            if (d.riderBox) tr.riderBox = d.riderBox;
+            if (d.riderBox) {
+              if (tr.riderBox) {
+                tr.riderBox = {
+                  x: tr.riderBox.x * 0.52 + d.riderBox.x * 0.48,
+                  y: tr.riderBox.y * 0.52 + d.riderBox.y * 0.48,
+                  w: tr.riderBox.w * 0.52 + d.riderBox.w * 0.48,
+                  h: tr.riderBox.h * 0.52 + d.riderBox.h * 0.48
+                };
+              } else {
+                tr.riderBox = { x: d.riderBox.x, y: d.riderBox.y, w: d.riderBox.w, h: d.riderBox.h };
+              }
+            }
             tr.trail.push({ x: tr.x + tr.w / 2, y: tr.y + tr.h / 2 });
             if (tr.trail.length > 8) tr.trail.shift();
           });
@@ -2271,8 +2286,8 @@
               tr.updatedAt = now;
             }
           });
-          const maxHoldMs = 1200;
-          this.tracks = this.tracks.filter((tr) => tr.missed === 0 || (tr.missed <= 4 && (now - (tr.lastMatchedAt || tr.updatedAt)) <= maxHoldMs));
+          const maxHoldMs = 850;
+          this.tracks = this.tracks.filter((tr) => tr.missed === 0 || (tr.missed <= 8 && (now - (tr.lastMatchedAt || tr.updatedAt)) <= maxHoldMs));
 
           dets.forEach((d, di) => {
             if (matchedD.has(di)) return;
@@ -2297,15 +2312,23 @@
         getLive(srcW, srcH) {
           const now = performance.now();
           return this.tracks
-            .filter((tr) => (now - (tr.lastMatchedAt || tr.updatedAt)) <= 1200)
+            .filter((tr) => (now - (tr.lastMatchedAt || tr.updatedAt)) <= 850)
             .map((tr) => {
-              const rawDt = Math.min(0.55, Math.max(0, (now - tr.updatedAt) / 1000));
-              const effDt = (1 - Math.exp(-3.2 * rawDt)) / 3.2;
-              const gx = Math.max(0, Math.min(srcW - tr.w, tr.x + tr.vx * effDt));
-              const gy = Math.max(0, Math.min(srcH - tr.h, tr.y + tr.vy * effDt));
+              const rawDt = Math.min(0.45, Math.max(0, (now - tr.updatedAt) / 1000));
+              const effDt = (1 - Math.exp(-2.8 * rawDt)) / 2.8;
+              const dx = tr.vx * effDt;
+              const dy = tr.vy * effDt;
+              const gx = Math.max(0, Math.min(srcW - tr.w, tr.x + dx));
+              const gy = Math.max(0, Math.min(srcH - tr.h, tr.y + dy));
+              const rb = tr.riderBox ? {
+                x: Math.max(0, Math.min(srcW - tr.riderBox.w, tr.riderBox.x + dx)),
+                y: Math.max(0, Math.min(srcH - tr.riderBox.h, tr.riderBox.y + dy)),
+                w: tr.riderBox.w,
+                h: tr.riderBox.h
+              } : null;
               return {
                 id: tr.id, x: gx, y: gy, w: tr.w, h: tr.h,
-                score: tr.score, kind: tr.kind, label: tr.label, riderBox: tr.riderBox || null,
+                score: tr.score, kind: tr.kind, label: tr.label, riderBox: rb,
                 missed: tr.missed, trail: tr.trail
               };
             });
@@ -2346,7 +2369,7 @@
           if (d.kind === 'helmet') { helmetCount++; stroke = '#10b981'; textPrefix = 'ใส่หมวก'; }
           else if (d.kind === 'no_helmet') { noHelmetCount++; stroke = '#f43f5e'; textPrefix = 'ไม่ใส่หมวก'; }
 
-          const alpha = d.missed ? Math.max(0.45, 1 - d.missed * 0.14) : 1;
+          const alpha = (d.missed && d.missed > 2) ? Math.max(0.40, 1 - (d.missed - 2) * 0.12) : 1;
           targetCtx.save();
           targetCtx.globalAlpha = alpha;
 
