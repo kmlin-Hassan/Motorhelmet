@@ -1026,6 +1026,24 @@
                   <span>โหมดกล้องมุมสูง (SAHI 2×2 ซูมย่อย + ตัดกรอบรถ/ป้ายทะเบียน)</span>
                   <input id="toggleSahiHighAngle" type="checkbox" class="h-4 w-4 rounded accent-emerald-500">
                 </label>
+
+                <!-- Temporary Raw Dataset Collector (remove after fine-tuning) -->
+                <div class="t-subtle space-y-2.5 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3.5 text-xs t-text">
+                  <label class="flex cursor-pointer items-center justify-between gap-2">
+                    <div>
+                      <span class="font-semibold text-amber-400">📦 เก็บภาพดิบสำหรับเทรนโมเดล (ชั่วคราว)</span>
+                      <p class="mt-0.5 text-[10px] t-muted">เซฟภาพต้นฉบับไม่วาดกรอบทับ + ไฟล์ป้าย YOLO อัตโนมัติทุก ~2 วิ เมื่อเจอรถหรือคนขี่</p>
+                    </div>
+                    <input id="toggleRawCollector" type="checkbox" class="h-4 w-4 shrink-0 rounded accent-amber-500">
+                  </label>
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <span id="rawCollectorCount" class="font-mono text-[11px] text-amber-300">เก็บแล้ว 0 / 200 ภาพ</span>
+                    <div class="flex items-center gap-2">
+                      <button id="btnDownloadRawZip" type="button" class="btn-primary rounded-lg px-2.5 py-1 text-[11px] font-medium">ดาวน์โหลดภาพดิบ (.zip)</button>
+                      <button id="btnClearRawDataset" type="button" class="btn-secondary rounded-lg px-2.5 py-1 text-[11px] font-medium">ล้างภาพดิบ</button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -1094,6 +1112,9 @@
         onnxInputSize: 640,
         globalAiLock: false,
         sahiHighAngle: (localStorage.getItem('motohelmet_sahi_high') === '1'),
+        collectRawDataset: false,
+        rawDatasetItems: [],
+        lastRawSavedAt: 0,
         twoStagePro: (localStorage.getItem('motohelmet_s1_profile') === 'pro'),
         onnxBackend: '',
         onnxInputBuf: null,
@@ -1267,6 +1288,10 @@
         toggleAudioAlert: document.getElementById('toggleAudioAlert'),
         toggleOnlyMotorcycle: document.getElementById('toggleOnlyMotorcycle'),
         toggleSahiHighAngle: document.getElementById('toggleSahiHighAngle'),
+        toggleRawCollector: document.getElementById('toggleRawCollector'),
+        rawCollectorCount: document.getElementById('rawCollectorCount'),
+        btnDownloadRawZip: document.getElementById('btnDownloadRawZip'),
+        btnClearRawDataset: document.getElementById('btnClearRawDataset'),
         toggleTwoStagePro: document.getElementById('toggleTwoStagePro'),
         imageModal: document.getElementById('imageModal'),
         modalTitle: document.getElementById('modalTitle'),
@@ -2766,12 +2791,151 @@
         }
 
         const hasAny = helmetCount > 0 || noHelmetCount > 0;
+        const hasAnyRider = hasAny || (state.lastStage1Boxes && state.lastStage1Boxes.length > 0);
+        if (state.collectRawDataset && hasAnyRider && frozenSource) {
+          captureCleanRawTrainingSample(frozenSource, freshDets, srcW, srcH);
+        }
         const meetsFilter = state.saveOnlyViolation ? (noHelmetCount > 0) : hasAny;
         const now = Date.now();
         if (forceSave || (state.autoSave && meetsFilter && (now - state.lastSavedAt) >= state.cooldownSec * 1000)) {
           saveSnapshotRecord(helmetCount, noHelmetCount, frozenSource, freshDets, null, srcW, srcH);
           state.lastSavedAt = now;
         }
+      }
+
+      // ---------- Temporary Raw Dataset Collector (Clean Frames + YOLO Pre-labels ZIP) ----------
+      const rawCapCanvas = document.createElement('canvas');
+      const rawCapCtx = rawCapCanvas.getContext('2d', { alpha: false });
+      const RAW_DATASET_MAX = 200;
+
+      function updateRawCollectorUi() {
+        if (el.rawCollectorCount) {
+          el.rawCollectorCount.textContent = 'เก็บแล้ว ' + state.rawDatasetItems.length + ' / ' + RAW_DATASET_MAX + ' ภาพ';
+        }
+      }
+
+      function captureCleanRawTrainingSample(sourceCanvas, detections, coordW, coordH) {
+        if (!state.collectRawDataset || !sourceCanvas) return;
+        if (state.rawDatasetItems.length >= RAW_DATASET_MAX) return;
+        const now = Date.now();
+        if (now - state.lastRawSavedAt < 2000) return;
+        const imgW = sourceCanvas.width || 0;
+        const imgH = sourceCanvas.height || 0;
+        if (imgW < 64 || imgH < 64) return;
+        state.lastRawSavedAt = now;
+
+        const scale = Math.min(1, 1280 / Math.max(imgW, imgH));
+        const outW = Math.max(1, Math.round(imgW * scale));
+        const outH = Math.max(1, Math.round(imgH * scale));
+        rawCapCanvas.width = outW;
+        rawCapCanvas.height = outH;
+        rawCapCtx.drawImage(sourceCanvas, 0, 0, outW, outH);
+
+        const dataUrl = rawCapCanvas.toDataURL('image/jpeg', 0.92);
+        const b64 = dataUrl.split(',')[1] || '';
+        const binStr = atob(b64);
+        const jpgBytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) jpgBytes[i] = binStr.charCodeAt(i);
+
+        const cW = coordW || imgW;
+        const cH = coordH || imgH;
+        const lines = [];
+        (detections || []).forEach((d) => {
+          if (d.kind !== 'helmet' && d.kind !== 'no_helmet') return;
+          const cls = d.kind === 'helmet' ? 0 : 1;
+          const cx = Math.max(0, Math.min(1, (d.x + d.w / 2) / cW));
+          const cy = Math.max(0, Math.min(1, (d.y + d.h / 2) / cH));
+          const nw = Math.max(0.002, Math.min(1, d.w / cW));
+          const nh = Math.max(0.002, Math.min(1, d.h / cH));
+          lines.push(cls + ' ' + cx.toFixed(6) + ' ' + cy.toFixed(6) + ' ' + nw.toFixed(6) + ' ' + nh.toFixed(6));
+        });
+
+        const idxStr = String(state.rawDatasetItems.length + 1).padStart(4, '0');
+        state.rawDatasetItems.push({
+          name: 'raw_' + idxStr + '_' + now,
+          jpgBytes,
+          labelTxt: lines.join('\n') + (lines.length ? '\n' : '')
+        });
+        updateRawCollectorUi();
+      }
+
+      function buildStoreZipBlob(files) {
+        const enc = new TextEncoder();
+        const crcTable = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+          let c = n;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          crcTable[n] = c >>> 0;
+        }
+        function crc32(bytes) {
+          let c = 0xFFFFFFFF;
+          for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+          return (c ^ 0xFFFFFFFF) >>> 0;
+        }
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+        files.forEach((f) => {
+          const nameBytes = enc.encode(f.path);
+          const dataBytes = (typeof f.data === 'string') ? enc.encode(f.data) : f.data;
+          const crc = crc32(dataBytes);
+          const size = dataBytes.length;
+
+          const lh = new ArrayBuffer(30 + nameBytes.length);
+          const ldv = new DataView(lh);
+          ldv.setUint32(0, 0x04034b50, true);
+          ldv.setUint16(4, 20, true);
+          ldv.setUint16(6, 0x0800, true);
+          ldv.setUint16(8, 0, true);
+          ldv.setUint16(10, 0, true);
+          ldv.setUint16(12, 0, true);
+          ldv.setUint32(14, crc, true);
+          ldv.setUint32(18, size, true);
+          ldv.setUint32(22, size, true);
+          ldv.setUint16(26, nameBytes.length, true);
+          ldv.setUint16(28, 0, true);
+          new Uint8Array(lh, 30).set(nameBytes);
+          localParts.push(new Uint8Array(lh), dataBytes);
+
+          const ch = new ArrayBuffer(46 + nameBytes.length);
+          const cdv = new DataView(ch);
+          cdv.setUint32(0, 0x02014b50, true);
+          cdv.setUint16(4, 20, true);
+          cdv.setUint16(6, 20, true);
+          cdv.setUint16(8, 0x0800, true);
+          cdv.setUint16(10, 0, true);
+          cdv.setUint16(12, 0, true);
+          cdv.setUint16(14, 0, true);
+          cdv.setUint32(16, crc, true);
+          cdv.setUint32(20, size, true);
+          cdv.setUint32(24, size, true);
+          cdv.setUint16(28, nameBytes.length, true);
+          cdv.setUint16(30, 0, true);
+          cdv.setUint16(32, 0, true);
+          cdv.setUint16(34, 0, true);
+          cdv.setUint16(36, 0, true);
+          cdv.setUint32(38, 0, true);
+          cdv.setUint32(42, offset, true);
+          new Uint8Array(ch, 46).set(nameBytes);
+          centralParts.push(new Uint8Array(ch));
+
+          offset += 30 + nameBytes.length + size;
+        });
+
+        let centralSize = 0;
+        centralParts.forEach((u) => { centralSize += u.length; });
+        const eocd = new ArrayBuffer(22);
+        const edv = new DataView(eocd);
+        edv.setUint32(0, 0x06054b50, true);
+        edv.setUint16(4, 0, true);
+        edv.setUint16(6, 0, true);
+        edv.setUint16(8, files.length, true);
+        edv.setUint16(10, files.length, true);
+        edv.setUint32(12, centralSize, true);
+        edv.setUint32(16, offset, true);
+        edv.setUint16(20, 0, true);
+
+        return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], { type: 'application/zip' });
       }
 
       function saveSnapshotRecord(helmet, noHelmet, sourceCanvas, detections, customSource, coordW, coordH) {
@@ -4170,6 +4334,42 @@
           state.sahiHighAngle = e.target.checked;
           try { localStorage.setItem('motohelmet_sahi_high', state.sahiHighAngle ? '1' : '0'); } catch (_) {}
           showToast(state.sahiHighAngle ? 'เปิดโหมดกล้องมุมสูง (SAHI 2×2 ซูมย่อย) แล้ว' : 'ปิดโหมดกล้องมุมสูงแล้ว', 'info');
+        });
+      }
+      if (el.toggleRawCollector) {
+        el.toggleRawCollector.checked = state.collectRawDataset;
+        el.toggleRawCollector.addEventListener('change', (e) => {
+          state.collectRawDataset = e.target.checked;
+          updateRawCollectorUi();
+          showToast(state.collectRawDataset ? 'เปิดเก็บภาพดิบสำหรับเทรนแล้ว (จะไม่วาดกรอบทับภาพ)' : 'หยุดเก็บภาพดิบแล้ว', 'info');
+        });
+      }
+      if (el.btnDownloadRawZip) {
+        el.btnDownloadRawZip.addEventListener('click', () => {
+          if (!state.rawDatasetItems.length) {
+            showToast('ยังไม่มีภาพดิบที่เก็บไว้ กรุณาเปิดสวิตช์แล้วเปิดกล้อง/คลิปสักครู่ครับ', 'warn');
+            return;
+          }
+          const files = [{ path: 'classes.txt', data: 'helmet\nno_helmet\n' }];
+          state.rawDatasetItems.forEach((it) => {
+            files.push({ path: 'images/' + it.name + '.jpg', data: it.jpgBytes });
+            files.push({ path: 'labels/' + it.name + '.txt', data: it.labelTxt });
+          });
+          const blob = buildStoreZipBlob(files);
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'motohelmet_raw_dataset_' + state.rawDatasetItems.length + 'imgs.zip';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          showToast('ดาวน์โหลดชุดภาพดิบ ' + state.rawDatasetItems.length + ' ภาพ (.zip) แล้ว', 'success');
+        });
+      }
+      if (el.btnClearRawDataset) {
+        el.btnClearRawDataset.addEventListener('click', () => {
+          state.rawDatasetItems = [];
+          updateRawCollectorUi();
+          showToast('ล้างภาพดิบที่เก็บไว้แล้ว', 'info');
         });
       }
 
