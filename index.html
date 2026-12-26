@@ -778,7 +778,7 @@
               <span id="lastFrameInfo">ยังไม่ได้เริ่มตรวจจับ</span>
               <div class="flex items-center gap-2">
                 <button id="btnSyncBuffer" type="button" class="btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium text-sky-400" title="หน่วงภาพแสดงผล ~0.3 วิ เพื่อให้กรอบล็อกติดรถเป๊ะ 100% ที่ความเร็ว 1.0x">🎬 ล็อกกรอบ (Sync)</button>
-                <button id="btnStage1Profile" type="button" class="btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium" title="สลับความเร็ว Stage 1 ระหว่าง เรียลไทม์ไว (YOLOv8n FP32) กับ ละเอียดสูง (YOLO11m)">⚡ ไว (v8n)</button>
+                <button id="btnStage1Profile" type="button" class="btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium" title="สลับโหมดระหว่าง ไว (11n-416 + V6-416) กับ ละเอียด (11m + V6-640)">⚡ ไว (416)</button>
                 <span id="engineBadgeText" class="font-mono text-[11px]">ONNX</span>
               </div>
             </div>
@@ -1507,18 +1507,27 @@
         return state.onnxInputSize;
       }
 
-      const STAGE2_HF_FP32_URL = 'https://huggingface.co/buckets/Gansandis/motohelmet-models-bucket/resolve/best_v5_640_fp32.onnx';
+      const STAGE2_HF_V6_640_URL = 'https://huggingface.co/buckets/Gansandis/motohelmet-models-bucket/resolve/best_v6_640_fp32.onnx';
+      const STAGE2_HF_V6_416_URL = 'https://huggingface.co/buckets/Gansandis/motohelmet-models-bucket/resolve/best_v6_416_fp32.onnx';
 
-      async function tryAutoLoadBestOnnx() {
+      async function tryAutoLoadBestOnnx(forceReload = false) {
         if (!window.ort || !/^https?:/.test(window.location.protocol)) {
           setModelStatus('รอไฟล์ best.onnx', 'idle');
           return false;
         }
-        const candidates = [
-          { url: STAGE2_HF_FP32_URL, name: 'best_v5_640_fp32.onnx', label: 'best.onnx (FP32 GPU)', cacheMode: 'default' },
-          { url: './best.onnx?v=' + Date.now(), name: 'best.onnx', label: 'best.onnx', cacheMode: 'no-store' }
-        ];
-        setModelStatus('กำลังโหลด best.onnx...', 'loading');
+        if (state.onnxManualUpload && !forceReload) return true;
+        const isPro = state.stage1Profile === 'pro';
+        const candidates = isPro
+          ? [
+              { url: STAGE2_HF_V6_640_URL, name: 'best_v6_640_fp32.onnx', label: 'V6 640 (FP32 GPU)', cacheMode: 'default' },
+              { url: './best.onnx?v=' + Date.now(), name: 'best.onnx', label: 'best.onnx (V6)', cacheMode: 'no-store' }
+            ]
+          : [
+              { url: STAGE2_HF_V6_416_URL, name: 'best_v6_416_fp32.onnx', label: 'V6 416 Turbo (FP32)', cacheMode: 'default' },
+              { url: STAGE2_HF_V6_640_URL, name: 'best_v6_640_fp32.onnx', label: 'V6 640 (FP32 GPU)', cacheMode: 'default' },
+              { url: './best.onnx?v=' + Date.now(), name: 'best.onnx', label: 'best.onnx (V6)', cacheMode: 'no-store' }
+            ];
+        setModelStatus(isPro ? 'กำลังโหลด V6 640px...' : 'กำลังโหลด V6 416px Turbo...', 'loading');
         for (const cand of candidates) {
           try {
             const resp = await fetch(cand.url, { cache: cand.cacheMode, mode: 'cors', referrerPolicy: 'no-referrer' });
@@ -1528,9 +1537,14 @@
             const buf = await resp.arrayBuffer();
             if (!buf || buf.byteLength < 1000000) continue;
             const res = await createFastOnnxSession(buf);
+            const oldSess = state.onnxSession;
             state.onnxSession = res.session;
             state.onnxBackend = res.backend;
             state.onnxModelName = cand.name;
+            state.onnxManualUpload = false;
+            if (oldSess && oldSess !== res.session) {
+              try { await ortRunQueue; await oldSess.release(); } catch (_) {}
+            }
             const detSize = autoDetectOnnxInputSize(state.onnxSession);
             updateEngineBadgeLabel();
             el.onnxFileLabel.textContent = 'โหลดอัตโนมัติ: ' + cand.label + ' (' + res.backend + ' · ' + detSize + 'px)';
@@ -1552,6 +1566,7 @@
           state.onnxSession = res.session;
           state.onnxBackend = res.backend;
           state.onnxModelName = file.name;
+          state.onnxManualUpload = true;
           state.engine = 'onnx';
           const detSize = autoDetectOnnxInputSize(res.session);
           updateEngineBadgeLabel();
@@ -2962,6 +2977,10 @@
                 state.onnxInputSize = 960;
                 if (el.onnxSizeSelect) el.onnxSizeSelect.value = '960';
                 showToast('ปรับขนาด Input เป็น 960×960 อัตโนมัติให้ตรงกับโมเดลแล้ว', 'info');
+              } else if (/expected:\s*416/i.test(em) && state.onnxInputSize !== 416) {
+                state.onnxInputSize = 416;
+                if (el.onnxSizeSelect) el.onnxSizeSelect.value = '416';
+                showToast('ปรับขนาด Input เป็น 416×416 อัตโนมัติให้ตรงกับโมเดลแล้ว', 'info');
               } else if (/expected:\s*640/i.test(em) && state.onnxInputSize !== 640) {
                 state.onnxInputSize = 640;
                 if (el.onnxSizeSelect) el.onnxSizeSelect.value = '640';
@@ -3983,7 +4002,7 @@
       function updateStage1ProfileBtn() {
         if (!el.btnStage1Profile) return;
         const isPro = state.stage1Profile === 'pro';
-        el.btnStage1Profile.textContent = isPro ? '🎯 ละเอียด (11m)' : '⚡ ไว (v8n)';
+        el.btnStage1Profile.textContent = isPro ? '🎯 ละเอียด (640)' : '⚡ ไว (416)';
         el.btnStage1Profile.className = isPro
           ? 'btn-primary rounded-md px-2 py-0.5 text-[11px] font-medium'
           : 'btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium text-emerald-400';
@@ -4021,6 +4040,7 @@
             try { await ortRunQueue; await oldSess.release(); } catch (_) {}
           }
           if (state.twoStagePro) await ensureStage1YoloModel(true);
+          if (!state.onnxManualUpload) await tryAutoLoadBestOnnx(true);
           updateEngineBadgeLabel();
         });
       }
