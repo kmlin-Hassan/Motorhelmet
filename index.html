@@ -1115,7 +1115,7 @@
         collectRawDataset: false,
         rawDatasetItems: [],
         lastRawSavedAt: 0,
-        twoStagePro: (localStorage.getItem('motohelmet_s1_profile') === 'pro'),
+        twoStagePro: (localStorage.getItem('motohelmet_two_stage') !== '0'),
         onnxBackend: '',
         onnxInputBuf: null,
         stage1Session: null,
@@ -1817,7 +1817,7 @@
         }
         state.stage1Loading = true;
         state.stage1Failed = false;
-        const isPro = state.stage1Profile === 'pro';
+        const isPro = (state.v6ModelSize === '640');
         const candidates = isPro ? [
           { url: STAGE1_HF_BUCKET_URL, kind: 'yolo11m', label: 'YOLO11m FP16', cacheMode: 'default' },
           { url: './yolov8n.onnx?v=' + Date.now(), kind: 'yolov8n', label: 'Stage1 (local)', cacheMode: 'no-store' },
@@ -4298,6 +4298,14 @@
           try { localStorage.setItem('motohelmet_v6_size', state.v6ModelSize); } catch (_) {}
           updateModelSizeBtn();
           try {
+            if (state.twoStagePro) {
+              const oldS1 = state.stage1Session;
+              state.stage1Session = null;
+              state.stage1Failed = false;
+              state.stage1Kind = '';
+              if (oldS1) { try { await ortRunQueue; await oldS1.release(); } catch (_) {} }
+              await ensureStage1YoloModel(true);
+            }
             await tryAutoLoadBestOnnx(true);
           } finally {
             state.v6SizeLoading = false;
@@ -4310,7 +4318,7 @@
         el.btnStage1Profile.addEventListener('click', async () => {
           if (state.stage1Loading) return;
           state.twoStagePro = !state.twoStagePro;
-          state.stage1Profile = state.twoStagePro ? 'pro' : 'fast';
+          state.stage1Profile = (state.v6ModelSize === '640') ? 'pro' : 'fast';
           try {
             localStorage.setItem('motohelmet_s1_profile', state.stage1Profile);
             localStorage.setItem('motohelmet_two_stage', state.twoStagePro ? '1' : '0');
