@@ -1535,8 +1535,8 @@
         return state.onnxInputSize;
       }
 
-      const STAGE2_HF_V6_640_URL = 'https://huggingface.co/buckets/Gansandis/motohelmet-models-bucket/resolve/best_v6_640_fp32.onnx';
-      const STAGE2_HF_V6_416_URL = 'https://huggingface.co/buckets/Gansandis/motohelmet-models-bucket/resolve/best_v6_416_fp32.onnx';
+      const STAGE2_HF_V6_640_URL = 'https://huggingface.co/Gansandis/motohelmet-models/resolve/main/best_v6_640_fp32.onnx';
+      const STAGE2_HF_V6_416_URL = 'https://huggingface.co/Gansandis/motohelmet-models/resolve/main/best_v6_416_fp32.onnx';
 
       async function tryAutoLoadBestOnnx(forceReload = false) {
         if (!window.ort || !/^https?:/.test(window.location.protocol)) {
@@ -1804,7 +1804,7 @@
         }
       }
 
-      const STAGE1_HF_BUCKET_URL = 'https://huggingface.co/buckets/Gansandis/motohelmet-models-bucket/resolve/yolo11m_fp16.onnx';
+      const STAGE1_HF_BUCKET_URL = 'https://huggingface.co/Gansandis/motohelmet-models/resolve/main/yolo11m_fp16.onnx';
       const STAGE1_HF_FALLBACK_URL = 'https://huggingface.co/Kalray/yolov8/resolve/main/yolov8n.onnx';
 
       async function ensureStage1YoloModel(forceRetry) {
