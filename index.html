@@ -2249,12 +2249,13 @@
         },
         update(rawDets, srcW, srcH) {
           const now = performance.now();
-          const dt = this.lastUpdateAt ? Math.min(0.45, Math.max(0.016, (now - this.lastUpdateAt) / 1000)) : 0.1;
+          const dt = this.lastUpdateAt ? Math.min(1.5, Math.max(0.016, (now - this.lastUpdateAt) / 1000)) : 0.1;
           this.lastUpdateAt = now;
 
           this.tracks.forEach((tr) => {
-            tr.px = tr.x + tr.vx * dt;
-            tr.py = tr.y + tr.vy * dt;
+            const predDt = Math.min(0.65, dt);
+            tr.px = Math.max(0, Math.min(srcW - tr.w, tr.x + tr.vx * predDt));
+            tr.py = Math.max(0, Math.min(srcH - tr.h, tr.y + tr.vy * predDt));
           });
 
           const dets = (rawDets || []).filter((d) =>
@@ -2269,7 +2270,7 @@
               const iou = computeIoU({ x: tr.px, y: tr.py, w: tr.w, h: tr.h }, d);
               const dCx = d.x + d.w / 2, dCy = d.y + d.h / 2;
               const dist = Math.hypot(dCx - trCx, dCy - trCy);
-              const maxDist = Math.max(refSize * 2.6, Math.min(srcW, srcH) * 0.14);
+              const maxDist = Math.max(refSize * 3.4, Math.min(srcW, srcH) * 0.24);
               if (iou > 0.08 || dist < maxDist) {
                 const distSim = Math.max(0, 1 - dist / maxDist);
                 const sim = iou * 0.65 + distSim * 0.35;
@@ -2287,16 +2288,17 @@
             matchedD.add(di);
             const tr = this.tracks[ti];
             const d = dets[di];
-            const alpha = 0.48;
+            const alpha = 0.68;
             const prevX = tr.x, prevY = tr.y;
             tr.x = tr.px * (1 - alpha) + d.x * alpha;
             tr.y = tr.py * (1 - alpha) + d.y * alpha;
             tr.w = tr.w * (1 - alpha) + d.w * alpha;
             tr.h = tr.h * (1 - alpha) + d.h * alpha;
-            const instVx = (tr.x - prevX) / dt;
-            const instVy = (tr.y - prevY) / dt;
-            tr.vx = tr.vx * 0.55 + instVx * 0.45;
-            tr.vy = tr.vy * 0.55 + instVy * 0.45;
+            const maxV = Math.max(srcW, srcH) * 1.4;
+            const instVx = Math.max(-maxV, Math.min(maxV, (d.x - prevX) / dt));
+            const instVy = Math.max(-maxV, Math.min(maxV, (d.y - prevY) / dt));
+            tr.vx = tr.vx * 0.45 + instVx * 0.55;
+            tr.vy = tr.vy * 0.45 + instVy * 0.55;
             tr.score = tr.score * 0.5 + d.score * 0.5;
             tr.missed = 0;
             tr.hits++;
@@ -2334,7 +2336,7 @@
               tr.updatedAt = now;
             }
           });
-          const maxHoldMs = 850;
+          const maxHoldMs = Math.min(3500, Math.max(1050, Math.round((state.lastInferMs || 300) * 1.8)));
           this.tracks = this.tracks.filter((tr) => tr.missed === 0 || (tr.missed <= 8 && (now - (tr.lastMatchedAt || tr.updatedAt)) <= maxHoldMs));
 
           dets.forEach((d, di) => {
@@ -2359,8 +2361,9 @@
         },
         getLive(srcW, srcH) {
           const now = performance.now();
+          const holdMs = Math.min(3500, Math.max(950, Math.round((state.lastInferMs || 300) * 1.45)));
           return this.tracks
-            .filter((tr) => (now - (tr.lastMatchedAt || tr.updatedAt)) <= 850)
+            .filter((tr) => (now - (tr.lastMatchedAt || tr.updatedAt)) <= holdMs)
             .map((tr) => {
               const rawDt = Math.min(0.45, Math.max(0, (now - tr.updatedAt) / 1000));
               const effDt = (1 - Math.exp(-2.8 * rawDt)) / 2.8;
@@ -2394,6 +2397,7 @@
         let lastPushAt = 0;
         let detHistory = [];
         let emaInferMs = 220;
+        const smoothMap = new Map();
 
         function ensureSlot(idx, w, h) {
           if (!pool[idx]) {
@@ -2415,6 +2419,7 @@
           writeIdx = 0;
           lastPushAt = 0;
           detHistory = [];
+          smoothMap.clear();
         }
 
         function pushFrame(videoEl, vw, vh) {
@@ -2435,14 +2440,15 @@
           if (Number.isFinite(inferMs) && inferMs > 10 && inferMs < 4000) {
             emaInferMs = emaInferMs * 0.72 + inferMs * 0.28;
           }
-          const clonedDets = (trackedDets || []).filter((d) => !d.missed).map((d) => ({
+          const clonedDets = (trackedDets || []).filter((d) => (d.missed || 0) <= 2).map((d) => ({
             id: d.id, x: d.x, y: d.y, w: d.w, h: d.h,
+            vx: d.vx || 0, vy: d.vy || 0,
             score: d.score, kind: d.kind, label: d.label,
             riderBox: d.riderBox ? { x: d.riderBox.x, y: d.riderBox.y, w: d.riderBox.w, h: d.riderBox.h } : null,
-            missed: 0, trail: d.trail ? d.trail.slice(-6) : null
+            missed: d.missed || 0, trail: d.trail ? d.trail.slice(-6) : null
           }));
           const clonedS1 = (s1Boxes || []).map((rb) => ({ x: rb.x, y: rb.y, w: rb.w, h: rb.h }));
-          detHistory.push({ ts: captureTs, dets: clonedDets, s1Boxes: clonedS1 });
+          detHistory.push({ ts: captureTs, receivedAt: performance.now(), dets: clonedDets, s1Boxes: clonedS1 });
           if (detHistory.length > 14) detHistory.shift();
         }
 
@@ -2452,13 +2458,15 @@
 
         function interpolateDets(targetTs) {
           if (detHistory.length === 0) return { dets: [], s1Boxes: [] };
+          const now = performance.now();
+          const maxPairGap = Math.min(3500, Math.max(900, Math.round(emaInferMs * 2.2)));
           let prev = null, next = null;
           for (let i = 0; i < detHistory.length; i++) {
             const entry = detHistory[i];
             if (entry.ts <= targetTs) prev = entry;
             else { next = entry; break; }
           }
-          if (prev && next && (next.ts - prev.ts) <= 750) {
+          if (prev && next && (next.ts - prev.ts) <= maxPairGap) {
             const u = Math.max(0, Math.min(1, (targetTs - prev.ts) / Math.max(1, next.ts - prev.ts)));
             const nextById = new Map();
             next.dets.forEach((d) => { if (d.id) nextById.set(d.id, d); });
@@ -2497,9 +2505,21 @@
             const s1 = (u < 0.5 ? prev.s1Boxes : next.s1Boxes);
             return { dets: out, s1Boxes: s1 };
           }
-          const single = prev || next;
-          if (single && Math.abs(targetTs - single.ts) <= 750) {
-            return { dets: single.dets, s1Boxes: single.s1Boxes };
+          const single = prev || next || detHistory[detHistory.length - 1];
+          const maxRecvAge = Math.min(3500, Math.max(1100, Math.round(emaInferMs * 1.75)));
+          if (single && (Math.abs(targetTs - single.ts) <= maxPairGap || (now - (single.receivedAt || single.ts)) <= maxRecvAge)) {
+            const rawDt = Math.min(0.55, Math.max(0, (targetTs - single.ts) / 1000));
+            const effDt = (1 - Math.exp(-2.8 * rawDt)) / 2.8;
+            const glided = single.dets.map((d) => {
+              const dx = (d.vx || 0) * effDt;
+              const dy = (d.vy || 0) * effDt;
+              const rb = d.riderBox ? {
+                x: d.riderBox.x + dx, y: d.riderBox.y + dy,
+                w: d.riderBox.w, h: d.riderBox.h
+              } : null;
+              return Object.assign({}, d, { x: d.x + dx, y: d.y + dy, riderBox: rb });
+            });
+            return { dets: glided, s1Boxes: single.s1Boxes };
           }
           return { dets: [], s1Boxes: [] };
         }
@@ -2518,12 +2538,46 @@
           if (bestSlot) {
             targetCtx.drawImage(bestSlot.canvas, 0, 0, vw, vh);
             const interp = interpolateDets(bestSlot.ts);
-            if (interp.s1Boxes.length > 0 || interp.dets.length > 0) {
+            const activeIds = new Set();
+            const smoothedDets = interp.dets.map((d) => {
+              const cx = Math.max(0, Math.min(vw - d.w, d.x));
+              const cy = Math.max(0, Math.min(vh - d.h, d.y));
+              if (!d.id) return Object.assign({}, d, { x: cx, y: cy });
+              activeIds.add(d.id);
+              const prev = smoothMap.get(d.id);
+              if (!prev) {
+                const init = { x: cx, y: cy, w: d.w, h: d.h, rb: d.riderBox ? Object.assign({}, d.riderBox) : null };
+                smoothMap.set(d.id, init);
+                return Object.assign({}, d, { x: cx, y: cy });
+              }
+              const k = 0.34;
+              prev.x += (cx - prev.x) * k;
+              prev.y += (cy - prev.y) * k;
+              prev.w += (d.w - prev.w) * k;
+              prev.h += (d.h - prev.h) * k;
+              if (d.riderBox) {
+                if (prev.rb) {
+                  prev.rb.x += (d.riderBox.x - prev.rb.x) * k;
+                  prev.rb.y += (d.riderBox.y - prev.rb.y) * k;
+                  prev.rb.w += (d.riderBox.w - prev.rb.w) * k;
+                  prev.rb.h += (d.riderBox.h - prev.rb.h) * k;
+                } else {
+                  prev.rb = Object.assign({}, d.riderBox);
+                }
+              } else {
+                prev.rb = null;
+              }
+              return Object.assign({}, d, { x: prev.x, y: prev.y, w: prev.w, h: prev.h, riderBox: prev.rb ? Object.assign({}, prev.rb) : null });
+            });
+            for (const key of smoothMap.keys()) {
+              if (!activeIds.has(key)) smoothMap.delete(key);
+            }
+            if (interp.s1Boxes.length > 0 || smoothedDets.length > 0) {
               const prevS1 = state.lastStage1Boxes;
               const prevS1At = state.lastStage1At;
               state.lastStage1Boxes = interp.s1Boxes;
               state.lastStage1At = performance.now();
-              drawBoxesOnCtx(targetCtx, vw, vh, interp.dets, 1, false);
+              drawBoxesOnCtx(targetCtx, vw, vh, smoothedDets, 1, false);
               state.lastStage1Boxes = prevS1;
               state.lastStage1At = prevS1At;
             }
@@ -2545,7 +2599,8 @@
         const lw = Math.max(2, Math.round(drawW / 270));
         const activeTracker = trackerObj || stickyTracker;
         const list = (useLiveGlide && activeTracker.tracks.length) ? activeTracker.getLive(srcW, srcH) : (detections || []);
-        const s1Fresh = !useLiveGlide || ((performance.now() - (state.lastStage1At || 0)) <= 1200);
+        const s1HoldMs = Math.min(3500, Math.max(1200, Math.round((state.lastInferMs || 300) * 1.5)));
+        const s1Fresh = !useLiveGlide || ((performance.now() - (state.lastStage1At || 0)) <= s1HoldMs);
         if (state.twoStagePro && state.lastStage1Boxes && state.lastStage1Boxes.length && !trackerObj && s1Fresh) {
           targetCtx.save();
           targetCtx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
@@ -2635,6 +2690,7 @@
         el.hudOverlay.classList.remove('hidden');
         el.hudOverlay.classList.add('flex');
         el.camResBadge.textContent = srcW + ' × ' + srcH;
+        state.lastInferMs = ms;
         el.inferenceMs.textContent = Math.round(ms) + ' ms';
 
         let helmetCount = 0, noHelmetCount = 0;
