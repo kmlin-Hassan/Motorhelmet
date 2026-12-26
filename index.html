@@ -778,7 +778,7 @@
               <span id="lastFrameInfo">ยังไม่ได้เริ่มตรวจจับ</span>
               <div class="flex items-center gap-2">
                 <button id="btnSyncBuffer" type="button" class="btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium text-sky-400" title="หน่วงภาพแสดงผล ~0.3 วิ เพื่อให้กรอบล็อกติดรถเป๊ะ 100% ที่ความเร็ว 1.0x">🎬 ล็อกกรอบ (Sync)</button>
-                <button id="btnStage1Profile" type="button" class="btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium" title="สลับโหมดระหว่าง ไว (11n-416 + V6-416) กับ ละเอียด (11m + V6-640)">⚡ ไว (416)</button>
+                <button id="btnStage1Profile" type="button" class="btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium" title="สลับโหมดระหว่าง ไว (1-Stage V6 เรียลไทม์ลื่น) กับ ละเอียด (2-Stage ครอปรถไกล)">⚡ ไว (1-Stage)</button>
                 <span id="engineBadgeText" class="font-mono text-[11px]">ONNX</span>
               </div>
             </div>
@@ -1093,7 +1093,7 @@
         onnxInputSize: 640,
         globalAiLock: false,
         sahiHighAngle: (localStorage.getItem('motohelmet_sahi_high') === '1'),
-        twoStagePro: (localStorage.getItem('motohelmet_two_stage') !== '0'),
+        twoStagePro: (localStorage.getItem('motohelmet_s1_profile') === 'pro'),
         onnxBackend: '',
         onnxInputBuf: null,
         stage1Session: null,
@@ -2361,16 +2361,25 @@
         },
         getLive(srcW, srcH) {
           const now = performance.now();
-          const holdMs = Math.min(3500, Math.max(950, Math.round((state.lastInferMs || 300) * 1.45)));
+          const holdMs = Math.min(3500, Math.max(1100, Math.round((state.lastInferMs || 250) * 1.65)));
           return this.tracks
             .filter((tr) => (now - (tr.lastMatchedAt || tr.updatedAt)) <= holdMs)
             .map((tr) => {
-              const rawDt = Math.min(0.45, Math.max(0, (now - tr.updatedAt) / 1000));
+              const rawDt = Math.min(0.55, Math.max(0, (now - tr.updatedAt) / 1000));
               const effDt = (1 - Math.exp(-2.8 * rawDt)) / 2.8;
               const dx = tr.vx * effDt;
               const dy = tr.vy * effDt;
-              const gx = Math.max(0, Math.min(srcW - tr.w, tr.x + dx));
-              const gy = Math.max(0, Math.min(srcH - tr.h, tr.y + dy));
+              const tx = Math.max(0, Math.min(srcW - tr.w, tr.x + dx));
+              const ty = Math.max(0, Math.min(srcH - tr.h, tr.y + dy));
+              if (tr.dispX === undefined) {
+                tr.dispX = tx; tr.dispY = ty; tr.dispW = tr.w; tr.dispH = tr.h;
+              } else {
+                const k = 0.28;
+                tr.dispX += (tx - tr.dispX) * k;
+                tr.dispY += (ty - tr.dispY) * k;
+                tr.dispW += (tr.w - tr.dispW) * k;
+                tr.dispH += (tr.h - tr.dispH) * k;
+              }
               const rb = tr.riderBox ? {
                 x: Math.max(0, Math.min(srcW - tr.riderBox.w, tr.riderBox.x + dx)),
                 y: Math.max(0, Math.min(srcH - tr.riderBox.h, tr.riderBox.y + dy)),
@@ -2378,7 +2387,7 @@
                 h: tr.riderBox.h
               } : null;
               return {
-                id: tr.id, x: gx, y: gy, w: tr.w, h: tr.h,
+                id: tr.id, x: tr.dispX, y: tr.dispY, w: tr.dispW, h: tr.dispH,
                 score: tr.score, kind: tr.kind, label: tr.label, riderBox: rb,
                 missed: tr.missed, trail: tr.trail
               };
@@ -2525,6 +2534,13 @@
         }
 
         function render(targetCtx, videoEl, vw, vh) {
+          if (state.onnxBackend === 'WASM' || emaInferMs > 550) {
+            targetCtx.drawImage(videoEl, 0, 0, vw, vh);
+            if (stickyTracker.tracks.length > 0 || state.latestDetections.length > 0 || (state.lastStage1Boxes && state.lastStage1Boxes.length > 0)) {
+              drawBoxesOnCtx(targetCtx, vw, vh, state.latestDetections, 1, true);
+            }
+            return true;
+          }
           pushFrame(videoEl, vw, vh);
           const delayMs = getDelayMs();
           const targetTs = performance.now() - delayMs;
@@ -3079,7 +3095,7 @@
             .filter((p) => p.class === 'person' && p.score >= state.confThreshold)
             .map((p) => ({ x: p.bbox[0], y: p.bbox[1], w: p.bbox[2], h: p.bbox[3], score: p.score, label: p.class, kind: 'other' }));
         }
-        if ((state.engine === 'onnx' || state.engine === 'server') && !state.twoStagePro) {
+        if ((state.engine === 'onnx' || state.engine === 'server') && !state.twoStagePro && state.stage1Profile === 'pro') {
           dets = await filterRidersOnMotorcycle(freezeCanvas, dets);
         }
         const invF = (fScale < 1) ? (1 / fScale) : 1;
@@ -3412,7 +3428,7 @@
                   runDetectionOnSource(el.webcamVideo, vw, vh, false)
                     .catch(() => {})
                     .finally(() => {
-                      const gap = (state.onnxBackend === 'WebGPU' || state.onnxBackend === 'WebGL') ? 0 : 40;
+                      const gap = (state.onnxBackend === 'WebGPU' || state.onnxBackend === 'WebGL') ? 0 : 85;
                       if (gap > 0) setTimeout(() => { aiBusy = false; }, gap);
                       else aiBusy = false;
                     });
@@ -3482,7 +3498,7 @@
                   runDetectionOnSource(el.webcamVideo, vw, vh, false)
                     .catch(() => {})
                     .finally(() => {
-                      const gap = (state.onnxBackend === 'WebGPU' || state.onnxBackend === 'WebGL') ? 0 : 40;
+                      const gap = (state.onnxBackend === 'WebGPU' || state.onnxBackend === 'WebGL') ? 0 : 85;
                       if (gap > 0) setTimeout(() => { aiBusy = false; }, gap);
                       else aiBusy = false;
                     });
@@ -3705,7 +3721,7 @@
                   runDetectionOnSource(v, vw, vh, false)
                     .catch(() => {})
                     .finally(() => {
-                      const gap = (state.onnxBackend === 'WebGPU' || state.onnxBackend === 'WebGL') ? 0 : 40;
+                      const gap = (state.onnxBackend === 'WebGPU' || state.onnxBackend === 'WebGL') ? 0 : 85;
                       if (gap > 0) setTimeout(() => { aiBusy = false; }, gap);
                       else aiBusy = false;
                     });
@@ -4058,7 +4074,7 @@
       function updateStage1ProfileBtn() {
         if (!el.btnStage1Profile) return;
         const isPro = state.stage1Profile === 'pro';
-        el.btnStage1Profile.textContent = isPro ? '🎯 ละเอียด (640)' : '⚡ ไว (416)';
+        el.btnStage1Profile.textContent = isPro ? '🎯 ละเอียด (2-Stage)' : '⚡ ไว (1-Stage)';
         el.btnStage1Profile.className = isPro
           ? 'btn-primary rounded-md px-2 py-0.5 text-[11px] font-medium'
           : 'btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium text-emerald-400';
@@ -4086,7 +4102,12 @@
         el.btnStage1Profile.addEventListener('click', async () => {
           if (state.stage1Loading) return;
           state.stage1Profile = (state.stage1Profile === 'pro') ? 'fast' : 'pro';
-          try { localStorage.setItem('motohelmet_s1_profile', state.stage1Profile); } catch (_) {}
+          state.twoStagePro = (state.stage1Profile === 'pro');
+          try {
+            localStorage.setItem('motohelmet_s1_profile', state.stage1Profile);
+            localStorage.setItem('motohelmet_two_stage', state.twoStagePro ? '1' : '0');
+          } catch (_) {}
+          if (el.toggleTwoStagePro) el.toggleTwoStagePro.checked = state.twoStagePro;
           updateStage1ProfileBtn();
           const oldSess = state.stage1Session;
           state.stage1Session = null;
