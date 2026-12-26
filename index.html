@@ -778,7 +778,8 @@
               <span id="lastFrameInfo">ยังไม่ได้เริ่มตรวจจับ</span>
               <div class="flex items-center gap-2">
                 <button id="btnSyncBuffer" type="button" class="btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium text-sky-400" title="หน่วงภาพแสดงผล ~0.3 วิ เพื่อให้กรอบล็อกติดรถเป๊ะ 100% ที่ความเร็ว 1.0x">🎬 ล็อกกรอบ (Sync)</button>
-                <button id="btnStage1Profile" type="button" class="btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium" title="สลับโหมดระหว่าง ไว (1-Stage V6 เรียลไทม์ลื่น) กับ ละเอียด (2-Stage ครอปรถไกล)">⚡ ไว (1-Stage)</button>
+                <button id="btnModelSize" type="button" class="btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium text-emerald-400" title="สลับขนาดโมเดลตรวจจับ V6 ระหว่าง 416px (เล็ก/ไว) กับ 640px (ใหญ่/คมชัด)">⚡ V6-416 (เล็ก)</button>
+                <button id="btnStage1Profile" type="button" class="btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium" title="สลับระหว่าง 1-Stage (ยิง V6 ตรง รอบเดียวไวสุด) กับ 2-Stage (หารถก่อนแล้วครอปหัว)">🚀 1-Stage</button>
                 <span id="engineBadgeText" class="font-mono text-[11px]">ONNX</span>
               </div>
             </div>
@@ -1104,6 +1105,7 @@
         stage1Kind: '',
         stage1InputSize: 640,
         stage1Profile: (localStorage.getItem('motohelmet_s1_profile') || 'fast'),
+        v6ModelSize: (localStorage.getItem('motohelmet_v6_size') || '416'),
         syncBufferEnabled: (localStorage.getItem('motohelmet_sync_buf') !== '0'),
         lastStage1Count: 0,
         lastStage1Engine: '',
@@ -1114,7 +1116,7 @@
         confThreshold: 0.35,
         latestDetections: [],
         lastFreezeReady: false,
-        iouThreshold: 0.55,
+        iouThreshold: 0.62,
         cooldownSec: 4,
         autoSave: true,
         saveOnlyViolation: false,
@@ -1228,6 +1230,7 @@
         violationBannerText: document.getElementById('violationBannerText'),
         lastFrameInfo: document.getElementById('lastFrameInfo'),
         engineBadgeText: document.getElementById('engineBadgeText'),
+        btnModelSize: document.getElementById('btnModelSize'),
         btnStage1Profile: document.getElementById('btnStage1Profile'),
         btnSyncBuffer: document.getElementById('btnSyncBuffer'),
         recentThumbsGrid: document.getElementById('recentThumbsGrid'),
@@ -1516,18 +1519,18 @@
           return false;
         }
         if (state.onnxManualUpload && !forceReload) return true;
-        const isPro = state.stage1Profile === 'pro';
-        const candidates = isPro
+        const want640 = (state.v6ModelSize === '640');
+        const candidates = want640
           ? [
-              { url: STAGE2_HF_V6_640_URL, name: 'best_v6_640_fp32.onnx', label: 'V6 640 (FP32 GPU)', cacheMode: 'default' },
-              { url: './best.onnx?v=' + Date.now(), name: 'best.onnx', label: 'best.onnx (V6)', cacheMode: 'no-store' }
+              { url: STAGE2_HF_V6_640_URL, name: 'best_v6_640_fp32.onnx', label: 'V6-640 (ใหญ่)', cacheMode: 'default' },
+              { url: './best.onnx?v=' + Date.now(), name: 'best.onnx', label: 'V6-640 (best.onnx)', cacheMode: 'no-store' }
             ]
           : [
-              { url: STAGE2_HF_V6_416_URL, name: 'best_v6_416_fp32.onnx', label: 'V6 416 Turbo (FP32)', cacheMode: 'default' },
-              { url: STAGE2_HF_V6_640_URL, name: 'best_v6_640_fp32.onnx', label: 'V6 640 (FP32 GPU)', cacheMode: 'default' },
-              { url: './best.onnx?v=' + Date.now(), name: 'best.onnx', label: 'best.onnx (V6)', cacheMode: 'no-store' }
+              { url: STAGE2_HF_V6_416_URL, name: 'best_v6_416_fp32.onnx', label: 'V6-416 (เล็ก/ไว)', cacheMode: 'default' },
+              { url: STAGE2_HF_V6_640_URL, name: 'best_v6_640_fp32.onnx', label: 'V6-640 (ใหญ่)', cacheMode: 'default' },
+              { url: './best.onnx?v=' + Date.now(), name: 'best.onnx', label: 'V6-640 (best.onnx)', cacheMode: 'no-store' }
             ];
-        setModelStatus(isPro ? 'กำลังโหลด V6 640px...' : 'กำลังโหลด V6 416px Turbo...', 'loading');
+        setModelStatus(want640 ? 'กำลังโหลด V6-640 (ใหญ่)...' : 'กำลังโหลด V6-416 (เล็ก)...', 'loading');
         for (const cand of candidates) {
           try {
             const resp = await fetch(cand.url, { cache: cand.cacheMode, mode: 'cors', referrerPolicy: 'no-referrer' });
@@ -1661,15 +1664,32 @@
       }
 
       function filterBadHelmetShapes(dets, srcW, srcH) {
-        return (dets || []).filter((d) => {
+        const noHelmetMin = Math.max(state.confThreshold + 0.08, 0.42);
+        const clean = (dets || []).filter((d) => {
           if (d.w < 6 || d.h < 6) return false;
           const ratio = d.w / d.h;
           // ตัดกรอบสี่เหลี่ยมผืนผ้ายาวผิดรูป (เช่น ป้ายทะเบียน กระจกหลังรถ กันชน)
           if (ratio > 1.85 || ratio < 0.42) return false;
           // ในโหมดกล้องมุมสูง ตัดกรอบขนาดใหญ่ผิดปกติ (เช่น ตัวรถเมล์/รถบรรทุก/รถเก๋ง)
           if (state.sahiHighAngle && (d.w > srcW * 0.18 || d.h > srcH * 0.24)) return false;
+          // กันทายหมวกสีดำ/ครึ่งใบผิดเป็นไม่ใส่หมวก: บังคับ no_helmet ต้องมั่นใจสูงกว่า helmet +0.08 (อย่างน้อย 42%)
+          if (d.kind === 'no_helmet' && d.score < noHelmetMin) return false;
           return true;
         });
+        // ถ้าหัวเดียวกันขึ้นทั้ง helmet และ no_helmet ซ้อนกัน (IoU >= 0.40) ให้เลือกตัวเดียว โดยให้เครดิต helmet ถ้าคะแนนสูสีกัน
+        const helmets = clean.filter((d) => d.kind === 'helmet');
+        const noHelmets = clean.filter((d) => d.kind === 'no_helmet');
+        const dropSet = new Set();
+        helmets.forEach((h) => {
+          noHelmets.forEach((n) => {
+            if (dropSet.has(h) || dropSet.has(n)) return;
+            if (computeIoU(h, n) >= 0.40) {
+              if (h.score + 0.08 >= n.score) dropSet.add(n);
+              else dropSet.add(h);
+            }
+          });
+        });
+        return dropSet.size ? clean.filter((d) => !dropSet.has(d)) : clean;
       }
 
       async function runOnnxCropPass(sourceEl, sx, sy, sw, sh, fullW, fullH) {
@@ -4071,13 +4091,21 @@
           showToast(state.twoStagePro ? 'เปิดโหมด 2-Stage Pro (ครอปโซนหัว 60% บน) แล้ว' : 'สลับกลับเป็นโหมด 1-Stage ปกติแล้ว', 'info');
         });
       }
-      function updateStage1ProfileBtn() {
-        if (!el.btnStage1Profile) return;
-        const isPro = state.stage1Profile === 'pro';
-        el.btnStage1Profile.textContent = isPro ? '🎯 ละเอียด (2-Stage)' : '⚡ ไว (1-Stage)';
-        el.btnStage1Profile.className = isPro
+      function updateModelSizeBtn() {
+        if (!el.btnModelSize) return;
+        const is640 = (state.v6ModelSize === '640');
+        el.btnModelSize.textContent = is640 ? '🎯 V6-640 (ใหญ่)' : '⚡ V6-416 (เล็ก)';
+        el.btnModelSize.className = is640
           ? 'btn-primary rounded-md px-2 py-0.5 text-[11px] font-medium'
           : 'btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium text-emerald-400';
+      }
+      function updateStage1ProfileBtn() {
+        if (!el.btnStage1Profile) return;
+        const isPro = state.twoStagePro;
+        el.btnStage1Profile.textContent = isPro ? '🔍 2-Stage' : '🚀 1-Stage';
+        el.btnStage1Profile.className = isPro
+          ? 'btn-primary rounded-md px-2 py-0.5 text-[11px] font-medium'
+          : 'btn-secondary rounded-md px-2 py-0.5 text-[11px] font-medium text-amber-400';
       }
       function updateSyncBufferBtn() {
         if (!el.btnSyncBuffer) return;
@@ -4097,12 +4125,28 @@
           showToast(state.syncBufferEnabled ? 'เปิดโหมดล็อกกรอบ Sync (หน่วงภาพ ~0.3 วิ ให้กรอบติดรถเป๊ะ)' : 'ปิดโหมดหน่วงภาพ (แสดงภาพสดทันที)', 'info');
         });
       }
+      if (el.btnModelSize) {
+        updateModelSizeBtn();
+        el.btnModelSize.addEventListener('click', async () => {
+          if (state.v6SizeLoading) return;
+          state.v6SizeLoading = true;
+          state.v6ModelSize = (state.v6ModelSize === '640') ? '416' : '640';
+          try { localStorage.setItem('motohelmet_v6_size', state.v6ModelSize); } catch (_) {}
+          updateModelSizeBtn();
+          try {
+            await tryAutoLoadBestOnnx(true);
+          } finally {
+            state.v6SizeLoading = false;
+            updateEngineBadgeLabel();
+          }
+        });
+      }
       if (el.btnStage1Profile) {
         updateStage1ProfileBtn();
         el.btnStage1Profile.addEventListener('click', async () => {
           if (state.stage1Loading) return;
-          state.stage1Profile = (state.stage1Profile === 'pro') ? 'fast' : 'pro';
-          state.twoStagePro = (state.stage1Profile === 'pro');
+          state.twoStagePro = !state.twoStagePro;
+          state.stage1Profile = state.twoStagePro ? 'pro' : 'fast';
           try {
             localStorage.setItem('motohelmet_s1_profile', state.stage1Profile);
             localStorage.setItem('motohelmet_two_stage', state.twoStagePro ? '1' : '0');
@@ -4117,7 +4161,6 @@
             try { await ortRunQueue; await oldSess.release(); } catch (_) {}
           }
           if (state.twoStagePro) await ensureStage1YoloModel(true);
-          if (!state.onnxManualUpload) await tryAutoLoadBestOnnx(true);
           updateEngineBadgeLabel();
         });
       }
